@@ -62,15 +62,40 @@ int serial_out(device dev, const char *buffer, size_t len)
 
 int serial_poll(device dev, char *buffer, size_t len)
 {
-	// insert your code to gather keyboard input via the technique of polling.
-	// You must validate each key and handle special keys such as delete, back space, and
-	// arrow keys
+        int dno = serial_devno(dev);
 
-	// REMOVE THIS -- IT ONLY EXISTS TO AVOID UNUSED PARAMETER WARNINGS
-	// Failure to remove this comment and the following line *will* result in
-	// losing points for inattention to detail
-	(void)dev; (void)buffer;
+        if (dno == -1 || initialized[dno] == 0) {
+                return -1;
+        }
 
-	// THIS MUST BE CHANGED TO RETURN THE CORRECT VALUE
-	return (int)len;
+        if (buffer == NULL) {
+                return -2;
+        }
+
+        if (len == 0) {
+                return -3;
+        }
+
+        size_t count = 0;
+
+        while (count < len -1) {
+                while ((inb(dev + LSR) & 0x01) == 0) {
+                }
+
+                char c = inb(dev + RBR);
+
+                if (c == '\r' || c == '\n') {
+                        buffer[count] = '\0';
+                        return (int)count;
+                }
+
+                if (c >= 32 && c <= 126) {
+                        buffer[count] = c;
+                        count++;
+						outb(dev + THR, c);
+                }
+        }
+
+        buffer[count] = '\0';
+        return (int)count;
 }

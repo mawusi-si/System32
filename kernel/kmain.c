@@ -97,4 +97,14 @@ void kmain(void)
 	// Execution of kmain() will complete and return to where it was called
 	// in boot.s, which will then attempt to power off Qemu or halt the CPU.
 	klogv(COM1, "Halting CPU...");
+
+	klogv(COM1, "Transferring control to commhand...");
+
+// --- TEMPORARY TEST CODE for R1 ---
+char testbuf[64];
+int n = serial_poll(COM1, testbuf, sizeof(testbuf));
+serial_out(COM1, "\r\nGot: ", 7);
+serial_out(COM1, testbuf, n);
+serial_out(COM1, "\r\n", 2);
+// --- END TEMPORARY TEST CODE ---
 }
