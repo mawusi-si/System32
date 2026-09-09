@@ -82,20 +82,45 @@ int serial_poll(device dev, char *buffer, size_t len)
                 while ((inb(dev + LSR) & 0x01) == 0) {
                 }
 
-                char c = inb(dev + RBR);
+                unsigned char c = inb(dev + RBR);
 
-                if (c == '\r' || c == '\n') {
+                /* enter terminates the line */
+				if (c == '\r' || c == '\n') {
                         buffer[count] = '\0';
                         return (int)count;
                 }
 
-                if (c >= 32 && c <= 126) {
-                        buffer[count] = c;
-                        count++;
-						outb(dev + THR, c);
+                /* backspace or delete */
+				if (c == '\b' || c == 127) {
+					if (count > 0) {
+						count--;
+                        outb(dev + THR, '\b');
+                        outb(dev + THR, ' ');
+						outb(dev + THR, '\b');
                 }
+				continue;
         }
 
+		if (c == 27) {
+			while ((inb(dev + LSR) & 0x01) == 0) {
+			}
+
+			unsigned char second = inb(dev + RBR);
+
+			if (second == '[') {
+				while ((inb(dev + LSR) & 0x01) == 0) {
+				}
+				(void)inb(dev + RBR);
+			}
+			continue;
+		}
+
+		/* includes letters, digits, puncuation, and space */
+		if (c >= 32 && c <= 126) {
+			buffer[count++] = (char)c;
+			outb(dev + THR, c);
+		}
+	}
         buffer[count] = '\0';
         return (int)count;
 }
