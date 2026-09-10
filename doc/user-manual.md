@@ -1,7 +1,9 @@
 System 32 User Manual
 
 1. Intro
+
     The MPX does not contain a keyboard or display. All interactions with the MPX happen over a serial connecting to COM1. Once it boots, it will display a welcome banner along with a command prompt. After typing in a command, press enter. MPX will read one line at a time. Once the command is executed it will return you to the prompt.
+    
 2. Editing a Command line
     Before pressing enter, you are able to edit the line you are on. I will list below the different keys that MPX will recognize
         -Printable characters: Inserted at the cursor position

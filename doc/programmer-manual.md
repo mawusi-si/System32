@@ -97,7 +97,7 @@ Command implementations and helpers (static):
 
 5. Data Types
 
-    enum uart_registers   kernal/serial.c
+    enum uart_registers  -  kernal/serial.c
 
         purpose: Byte offsets from a UART's base I/O port for each internal register. Several names share the same offset because the UART reuses one port for different purposes depending on mode
 
