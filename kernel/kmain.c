@@ -86,7 +86,6 @@ void kmain(void)
 	// 9) YOUR command handler -- *create and #include an appropriate .h file*
 	// Pass execution to your command handler so the user can interact with
 	// the system.
-	klogv(COM1, "Transferring control to commhand...");
 	command_handler();
 	// R4: __asm__ volatile ("int $0x60" :: "a"(IDLE));
 
@@ -100,14 +99,6 @@ void kmain(void)
 	// in boot.s, which will then attempt to power off Qemu or halt the CPU.
 	klogv(COM1, "Halting CPU...");
 
-	klogv(COM1, "Transferring control to commhand...");
 
-// --- TEMPORARY TEST CODE for R1 ---
-char testbuf[64];
-int n = serial_poll(COM1, testbuf, sizeof(testbuf));
-serial_out(COM1, "\r\nGot: ", 7);
-serial_out(COM1, testbuf, n);
-serial_out(COM1, "\r\n", 2);
-// --- END TEMPORARY TEST CODE ---
 }
- 
+

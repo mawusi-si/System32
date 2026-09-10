@@ -8,8 +8,4 @@
 -g
 -Iinclude
 -mno-sse
-<<<<<<< Updated upstream
 -mgeneral-regs-only
-=======
--mgeneral-regs-only
->>>>>>> Stashed changes
