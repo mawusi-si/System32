@@ -1,7 +1,12 @@
 .POSIX:
 
+user/command_handler.o: user/command_handler.c include/mpx/device.h \
+  include/mpx/rtc.h include/string.h include/sys_req.h \
+  include/command_handler.h
+
 user/core.o: user/core.c include/string.h include/mpx/serial.h \
   include/mpx/device.h include/processes.h include/sys_req.h
 
 USER_OBJECTS=\
+	user/command_handler.o\
 	user/core.o
