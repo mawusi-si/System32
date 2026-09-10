@@ -5,6 +5,7 @@
 #include <sys_req.h>
 #include <string.h>
 #include <memory.h>
+#include <command_handler.h>
 
 static void klogv(device dev, const char *msg)
 {
@@ -86,6 +87,7 @@ void kmain(void)
 	// Pass execution to your command handler so the user can interact with
 	// the system.
 	klogv(COM1, "Transferring control to commhand...");
+	command_handler();
 	// R4: __asm__ volatile ("int $0x60" :: "a"(IDLE));
 
 	// 10) System Shutdown -- *headers to be determined by your design*
@@ -98,3 +100,4 @@ void kmain(void)
 	// in boot.s, which will then attempt to power off Qemu or halt the CPU.
 	klogv(COM1, "Halting CPU...");
 }
+ 

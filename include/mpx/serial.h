@@ -34,5 +34,4 @@ int serial_out(device dev, const char *buffer, size_t len);
 */   		   
 
 int serial_poll(device dev, char *buffer, size_t len);
-
 #endif
