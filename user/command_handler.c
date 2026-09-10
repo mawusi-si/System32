@@ -47,9 +47,7 @@ static const char *match(const char *line, const char *prefix)
 }
 
 /*
- * Pull exactly `n` non-negative integers out of `s`, treating any run of
- * non-digits as a separator, so "14:30:00", "14 30 00" and "14/30/00" all
- * parse the same way. Returns 1 on success, 0 if the count was wrong.
+  Returns 1 on success, 0 if the count was wrong.
  */
 static int parse_numbers(const char *s, int *out, int n)
 {
