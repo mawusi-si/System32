@@ -1,104 +1,465 @@
-1. Module Overview
-    File: kernel/serial.c
-    Purpose: UART initialization, raw output, and the line-editing input reader
+# MPX R1 Programmer's Manual
 
-    File: kernel/rtc.c
-    Purpose: Read/Write access to the CMOS real-time clock (date and time)
+## 1. Introduction
 
-    File: uer/command_handler.c
-    Purpose: The top-level command loop and every built-in command
+This manual documents the functions, internal helpers, and data types implemented for MPX Module R1.
 
-2. Public API - kernel/serial.c
-    int serial_init(device dev);
-        Parameters: dev - one of COM1 - COM4 from <mpx/device.h>
-        Returns: 0 on success; -1 if dev is not a recognized device
-        Description: Configures the UART for dev and marks the device as initialized. Must be called once per device before serial_out or serial_poll is used on it
-    
-    int serial_out(device dev, const char *buffer, size_t len)
-        Parameters: dev -an initialized device
-                    buffer - bytes to transmit
-                    len - number of bytes in buffer to send
-        returns: Number of bytes written, cast to int; -1 if dev is invalid or was never initialized
-        Description: Writes len bytes to the UART one at a time via outb. Does not block on the transmit-ready bit - intended for the emulator/hardware this course targets, where the FIFO keeps up with byte-at-a-time writes
+R1 provides three main components:
 
-    int serial_poll(device dev, char *buffer, size_t len)
-        Parameters: 
-                    dev - an initialized    device to read from
-                    buffer - caller supplied storage for the resulting line, including its terminator
-                    len - total size of buffer in bytes
-        Returns: Number of characters in the completed line (not counting the terminator), or -1 if buffer is null or len is 0
-        Description: Blocks, reading one byte at a time from dev, until the user presses Enter or the buffer fills. Supports in-place line editing: backspace/delete erase the character to the left of the cursor; the escape sequences ESC [D , ESC [C andESC [3. Moce the cursor left, move it right, and forward-delete, respectively.
-Internal helpers:
-    serial_devno(dev): Maps a device constant to a small index used for the initialized [] table; returns -1 for an unknown device
+* Serial communication in `kernel/serial.c`
+* Real-time clock access in `kernel/rtc.c`
+* The command interface in `user/command_handler.c`
 
-    serial_read_byte(dev): spins on the line status register until a byte is available, then returns it
+---
 
-    cursor_left(dev, n): send n backspace characters to moce the terminals visible cursor left
+## 2. Serial I/O — `kernel/serial.c`
 
-    redraw(dev, buffer, pos, count, erase): Rewrites the on-screen tail of the line after and insert/delete and returns the cursor to pos; erase blanks are written to clear characters left over from the edit
+The serial module provides UART initialization, output, and line-editing input.
 
-3. Public API - kernel/rtc.c
-    Void rtc_get_time (int *hours, int *minutes, int *seconds)
-        Parameters: Non-null pointers that receive the current hour (0-23), minute (0-59), and second (0-59)
-        Returns: nothing. values are written through supplies pointers
-        Description: Reads the CMOS RTC hour/minute/second registers, converts each from BCD to decimal, and stores the results
-    
-    void rtc_get_date(int *month, int *day, int *year);
-        Parameters: Non-null pointers receive the current month (1-12), day (1-31), and two-digit year
-        Returns: Nothing. Values are written through the supplied pointers
-        Description: Reads the CMOS RTC month/day/year registers and converts each from BCD ro decimal
+### 2.1 `serial_init()`
 
-    void rtc_set_time(int hours, int minutes, int seconds);
-        Paramters: hours 0-23, minutes 0-59, seconds 0-59. Caller is responsible for range-checking; out-of-range values are written as is
-        Returns: nothing
-        Description: Disables interrupts, sets status Register B's SET bit to halt clock updates, writes all three fields, clears the SET bit, and re-enavles interrupts
-    
-    void rtc_set_date(int month, int day, int year);
-        Parameters: month 1-12, day valid for month/year, year 0-99. caller is responsible for range-checking
-        returns: nothing
-        Description: Same halt/write/resume sequence as rtc_set_time, applied to the month, day, and year registers
+```c
+int serial_init(device dev);
+```
 
-Internal Helpers:
-    rtc_read(reg)/rtc_write(reg, value): Select an RTC register via the index port and read/write its value through the data port
-    bcd_to_decimal(bcd): Convert an 8-bit BCD byte to a normal integer and back
-    is_leap_year(full_year): Standard Gregorian leap-year rule, given a 4-digit year
-    rtc_wait_for_stable(): Polls status register A's UIP bit so a read/write doesn't race an in-progress clock tick
+**Purpose:** Initializes a UART device and marks it as initialized.
 
-4. Public API - user/command_handler.c
-    void command_handler(void)
-        parameters: none
-        Returns: Nothing. Returns to its caller only after a confirmed shutdown
-        Description: The command loop: prints a welcome banner, then repeatedly prompts with MPX>, reads one line via sys_req(READ, COM1, ...), matches it against the built in commands and dispatches to the matching cmd function.
+**Parameters:**
 
-Command implementations and helpers (static):
-    cmd_version(void): Prints the version string and the compiler-supplied build date/time
+* `dev` — Serial device (`COM1`–`COM4`).
 
-    cmd_get_time(void): calls rtc_get_time and prints the result as hh:mm:ss
+**Return:**
 
-    cmd_get_date(void): Calls rtc_get_date and prints the result as mm/dd/yyyy
+* `0` — Success.
+* `-1` — Invalid device.
 
-    cmd_set_time(const char *args): Parses three numbers from args, range-checks hours/minutes/seconds, calls rtc_set_time on success, and prints a usage or range error otherwise
+The device must be initialized before `serial_out()` or `serial_poll()` is used on it.
 
-    cmd_set_date(const char *args):  Parses three numbers from args, range-checks month/day/year, calls rtc_set_date on success, and prints a usage or range error otherwise
+### 2.2 `serial_out()`
 
-    cmd_help(const char *args): with an empty args, prints the full command list; with a recognized command name, prints that commands detailed usage; otherwise prints "no help available"
+```c
+int serial_out(device dev, const char *buffer, size_t len);
+```
 
-    cmd_shutdown(void): prompts for confirmation via sys_req(Read, ...). returns 1 for yes, 0 otherwise
+**Purpose:** Writes bytes to a serial device.
 
-    print(const char *s): Wraps sys_req(Write, COM1, s, strlen(s)) for null-terminared strings
+**Parameters:**
 
-    put_two_digits(buf, value): writes value % 100 into buf[0..1] as two zero-padded ASCII digits
+* `dev` — Initialized serial device.
+* `buffer` — Data to transmit.
+* `len` — Number of bytes to transmit.
 
-    match(line, prefix): Returns a pointer to the text after prefix if line begins with that whole word; otherwise returns NULL
+**Return:**
 
-    parse_numbers(s, out, n): Extracts exactly n non-negative integers from s, treating any run of non-digit characters as a seperator. Returns 1 on success, 0 if the count of numbers found does not equal n
+* Number of bytes written.
+* `-1` — Invalid or uninitialized device.
 
-    days_in_month(month, year): Returns the number of days in month for the given two-digit year, accounting for leap years
+The function writes each byte using `outb()`.
 
-5. Data Types
+### 2.3 `serial_poll()`
 
-    enum uart_registers  -  kernal/serial.c
+```c
+int serial_poll(device dev, char *buffer, size_t len);
+```
 
-        purpose: Byte offsets from a UART's base I/O port for each internal register. Several names share the same offset because the UART reuses one port for different purposes depending on mode
+**Purpose:** Reads a command line from a serial device.
 
-    
+**Parameters:**
+
+* `dev` — Serial device to read from.
+* `buffer` — Caller-provided input buffer.
+* `len` — Total size of the buffer.
+
+**Return:**
+
+* Number of characters read, excluding the terminator.
+* `-1` — `buffer` is `NULL` or `len` is zero.
+
+The function blocks until Enter is pressed or the buffer fills. It supports printable characters, backspace, delete, and cursor movement.
+
+Supported escape sequences include:
+
+* `ESC [ D` — Move cursor left.
+* `ESC [ C` — Move cursor right.
+* `ESC [ 3 ~` — Forward delete.
+
+Up and down arrows are ignored.
+
+The function stores at most `len - 1` characters and adds a null terminator.
+
+### 2.4 Serial Internal Helpers
+
+#### `serial_devno()`
+
+```c
+static int serial_devno(device dev);
+```
+
+Maps `COM1`–`COM4` to internal indexes `0`–`3`.
+
+**Return:**
+
+* `0`–`3` — Valid device.
+* `-1` — Unknown device.
+
+#### `serial_read_byte()`
+
+```c
+static unsigned char serial_read_byte(device dev);
+```
+
+Waits for a byte to become available in the UART and returns it.
+
+#### `cursor_left()`
+
+```c
+static void cursor_left(device dev, size_t n);
+```
+
+Sends `n` backspace characters to move the terminal cursor left.
+
+#### `redraw()`
+
+```c
+static void redraw(device dev, const char *buffer, size_t pos,
+                   size_t count, size_t erase);
+```
+
+Redraws the portion of the command line affected by an insertion or deletion and returns the cursor to the correct position.
+
+---
+
+## 3. Real-Time Clock — `kernel/rtc.c`
+
+The RTC module provides access to the CMOS real-time clock for date and time.
+
+### 3.1 `rtc_get_time()`
+
+```c
+void rtc_get_time(int *hours, int *minutes, int *seconds);
+```
+
+**Purpose:** Reads the current time from the CMOS RTC.
+
+**Parameters:**
+
+* `hours` — Receives the hour (`0`–`23`).
+* `minutes` — Receives the minutes (`0`–`59`).
+* `seconds` — Receives the seconds (`0`–`59`).
+
+**Return:** None.
+
+The RTC values are converted from BCD to decimal before being stored.
+
+### 3.2 `rtc_set_time()`
+
+```c
+void rtc_set_time(int hours, int minutes, int seconds);
+```
+
+**Purpose:** Sets the CMOS RTC time.
+
+**Parameters:**
+
+* `hours` — Hour (`0`–`23`).
+* `minutes` — Minutes (`0`–`59`).
+* `seconds` — Seconds (`0`–`59`).
+
+**Return:** None.
+
+The caller is responsible for range checking. The function disables interrupts, pauses RTC updates, writes the values, and then resumes RTC updates.
+
+### 3.3 `rtc_get_date()`
+
+```c
+void rtc_get_date(int *month, int *day, int *year);
+```
+
+**Purpose:** Reads the current date from the CMOS RTC.
+
+**Parameters:**
+
+* `month` — Receives the month (`1`–`12`).
+* `day` — Receives the day.
+* `year` — Receives the two-digit year.
+
+**Return:** None.
+
+RTC values are converted from BCD to decimal.
+
+### 3.4 `rtc_set_date()`
+
+```c
+void rtc_set_date(int month, int day, int year);
+```
+
+**Purpose:** Sets the CMOS RTC date.
+
+**Parameters:**
+
+* `month` — Month (`1`–`12`).
+* `day` — Valid day for the specified month and year.
+* `year` — Two-digit year (`0`–`99`).
+
+**Return:** None.
+
+The caller is responsible for range checking. The function pauses RTC updates while writing the date.
+
+### 3.5 RTC Internal Helpers
+
+#### `rtc_read()`
+
+```c
+static unsigned char rtc_read(unsigned char reg);
+```
+
+Selects an RTC register through the index port and reads its value from the data port.
+
+#### `rtc_write()`
+
+```c
+static void rtc_write(unsigned char reg, unsigned char value);
+```
+
+Selects an RTC register and writes a value to it.
+
+#### `bcd_to_decimal()`
+
+```c
+static int bcd_to_decimal(unsigned char bcd);
+```
+
+Converts an 8-bit BCD value into a normal integer.
+
+#### `decimal_to_bcd()`
+
+```c
+static unsigned char decimal_to_bcd(int value);
+```
+
+Converts a decimal integer into the BCD format used by the RTC.
+
+#### `rtc_wait_for_stable()`
+
+```c
+static void rtc_wait_for_stable(void);
+```
+
+Waits for the RTC update-in-progress flag to clear before accessing clock values.
+
+---
+
+## 4. Command Handler — `user/command_handler.c`
+
+The command handler provides the main MPX user interface and dispatches the built-in commands.
+
+### 4.1 `command_handler()`
+
+```c
+void command_handler(void);
+```
+
+**Purpose:** Runs the main MPX command loop.
+
+**Parameters:** None.
+
+**Return:** None during normal operation. The function returns to its caller only after the user confirms shutdown.
+
+The function displays the welcome message, prompts with `MPX>`, reads input through `sys_req()`, identifies the command, and calls the appropriate command function.
+
+### 4.2 Command Functions
+
+#### `cmd_version()`
+
+```c
+static void cmd_version(void);
+```
+
+Displays the MPX version and compiler-supplied build date and time.
+
+#### `cmd_get_time()`
+
+```c
+static void cmd_get_time(void);
+```
+
+Calls `rtc_get_time()` and displays the current time as `hh:mm:ss`.
+
+#### `cmd_get_date()`
+
+```c
+static void cmd_get_date(void);
+```
+
+Calls `rtc_get_date()` and displays the current date as `mm/dd/yyyy`.
+
+#### `cmd_set_time()`
+
+```c
+static void cmd_set_time(const char *args);
+```
+
+Parses three numbers, validates the hour, minute, and second ranges, and calls `rtc_set_time()`.
+
+#### `cmd_set_date()`
+
+```c
+static void cmd_set_date(const char *args);
+```
+
+Parses three numbers, validates the date, and calls `rtc_set_date()`.
+
+#### `cmd_help()`
+
+```c
+static void cmd_help(const char *args);
+```
+
+Displays the complete command list or detailed help for a recognized command.
+
+#### `cmd_shutdown()`
+
+```c
+static int cmd_shutdown(void);
+```
+
+Asks the user to confirm system shutdown.
+
+**Return:**
+
+* `1` — Shutdown confirmed.
+* `0` — Shutdown cancelled.
+
+### 4.3 Command Handler Internal Helpers
+
+#### `print()`
+
+```c
+static void print(const char *s);
+```
+
+Writes a null-terminated string to COM1 using `sys_req()`.
+
+#### `put_two_digits()`
+
+```c
+static void put_two_digits(char *buf, int value);
+```
+
+Converts a value into two zero-padded ASCII digits.
+
+#### `match()`
+
+```c
+static const char *match(const char *line, const char *prefix);
+```
+
+Checks whether a command line begins with a specified whole command word and returns a pointer to the remaining arguments.
+
+#### `parse_numbers()`
+
+```c
+static int parse_numbers(const char *s, int *out, int n);
+```
+
+Extracts exactly `n` non-negative integers from a string.
+
+**Return:**
+
+* `1` — Correct number of values found.
+* `0` — Incorrect number of values.
+
+Non-digit characters are treated as separators.
+
+#### `is_leap_year()`
+
+```c
+static int is_leap_year(int full_year);
+```
+
+Determines whether a year is a leap year using the standard Gregorian rule.
+
+#### `days_in_month()`
+
+```c
+static int days_in_month(int month, int year);
+```
+
+Returns the number of days in a specified month, including leap-year handling for February.
+
+---
+
+## 5. Data Types and Constants
+
+### 5.1 `device`
+
+Defined in `include/mpx/device.h`.
+
+`device` is an enumeration representing the base I/O address of an MPX serial port.
+
+The available devices are:
+
+- `COM1` — `0x3F8`
+- `COM2` — `0x2F8`
+- `COM3` — `0x3E8`
+- `COM4` — `0x2E8`
+
+The type is used by the serial functions to identify which UART device should be initialized, read from, or written to.
+
+### 5.2 `enum uart_registers`
+
+Defined in `kernel/serial.c`.
+
+This enumeration provides byte offsets for UART registers.
+
+Important registers include:
+
+* `RBR` — Receive Buffer Register.
+* `THR` — Transmitter Holding Register.
+* `IER` — Interrupt Enable Register.
+* `IIR` — Interrupt Identification Register.
+* `FCR` — FIFO Control Register.
+* `LCR` — Line Control Register.
+* `MCR` — Modem Control Register.
+* `LSR` — Line Status Register.
+* `MSR` — Modem Status Register.
+* `SCR` — Scratch Register.
+
+Some registers share the same offset because the UART uses the same port for different purposes.
+
+### 5.3 RTC Constants
+
+The RTC uses:
+
+* `RTC_INDEX` — `0x70`, the RTC index port.
+* `RTC_DATA` — `0x71`, the RTC data port.
+
+Additional constants identify RTC registers and status bits used when reading and writing the clock.
+
+---
+
+## 6. External MPX Interfaces
+
+R1 uses existing MPX interfaces but does not create them.
+
+### `sys_req()`
+
+Used by the command handler to read user input and write output through COM1.
+
+### `inb()`
+
+Reads a byte from an I/O port.
+
+### `outb()`
+
+Writes a byte to an I/O port.
+
+---
+
+## 7. Error Handling
+
+Serial functions return `-1` for invalid devices or invalid input buffers where specified.
+
+The command handler validates command arguments and displays usage or range errors when invalid time or date values are entered.
+
+The command handler also displays an error message when an unrecognized command is entered.
