@@ -1,0 +1,210 @@
+<h1>MPX R1 User Manual</h1>
+<h2>1. Introduction</h2>
+<p>The MPX R1 User Manual explains how to use the MPX operating system command interface. It is intended for users who are unfamiliar with MPX and provides the commands and information needed to interact with the system.</p>
+<p>R1 provides a serial-based command interface that allows the user to view the MPX version, read and change the system date and time, request command help, and safely shut down the system.</p>
+<h2>2. Starting MPX</h2>
+<p>To start MPX, open a terminal in the MPX project directory and build the system:</p>
+<pre><code>make
+</code></pre>
+<p>After the build completes, start MPX with:</p>
+<pre><code>./mpx.sh
+</code></pre>
+<p>MPX will initialize the system and display the command interface. When MPX is ready, the user will see a welcome message followed by the <code>MPX&gt;</code> prompt.</p>
+<p>Example:</p>
+<pre><code>Welcome to MPX R1 1.0. Type &quot;help&quot; for a list of commands.
+
+MPX&gt;
+</code></pre>
+<p>The <code>MPX&gt;</code> prompt means that MPX is ready to receive a command.</p>
+<h2>3. MPX Command Prompt</h2>
+<p>MPX uses a text-based command interface through the serial port. Commands are entered at the <code>MPX&gt;</code> prompt.</p>
+<p>After entering a command, press <strong>Enter</strong> to execute it. MPX will display the result and then provide another <code>MPX&gt;</code> prompt.</p>
+<p>For example:</p>
+<pre><code>MPX&gt; version
+MPX version R1 1.0
+Compiled Sep 10 2026 at 14:32:24
+
+MPX&gt;
+</code></pre>
+<p>Commands must be entered using the command names and formats described in this manual.</p>
+<h2>4. Commands</h2>
+<h3>4.1 help</h3>
+<p>The <code>help</code> command displays information about the available MPX commands.</p>
+<p>Usage:</p>
+<pre><code>help
+</code></pre>
+<p>Example:</p>
+<pre><code>MPX&gt; help
+</code></pre>
+<p>The command can also be used with a specific command to display additional information.</p>
+<p>Usage:</p>
+<pre><code>help &lt;command&gt;
+</code></pre>
+<p>Example:</p>
+<pre><code>MPX&gt; help set time
+</code></pre>
+<p>This displays the purpose, usage, and an example for the <code>set time</code> command.</p>
+<p>The available commands are:</p>
+<pre><code>help [command]
+version
+get time
+set time hh:mm:ss
+get date
+set date mm/dd/yy
+shutdown
+</code></pre>
+<h3>4.2 version</h3>
+<p>The <code>version</code> command displays the current MPX version and the date and time when the system was compiled.</p>
+<p>Usage:</p>
+<pre><code>version
+</code></pre>
+<p>Example:</p>
+<pre><code>MPX&gt; version
+MPX version R1 1.0
+Compiled Sep 10 2026 at 14:32:24
+</code></pre>
+<p>The version information is updated for each module.</p>
+<h3>4.3 get time</h3>
+<p>The <code>get time</code> command displays the current system time stored in the real-time clock.</p>
+<p>Usage:</p>
+<pre><code>get time
+</code></pre>
+<p>Example:</p>
+<pre><code>MPX&gt; get time
+The current time is 18:38:38
+</code></pre>
+<p>The time is displayed using a 24-hour clock in the format:</p>
+<pre><code>hh:mm:ss
+</code></pre>
+<h3>4.4 set time</h3>
+<p>The <code>set time</code> command changes the current system time.</p>
+<p>Usage:</p>
+<pre><code>set time hh:mm:ss
+</code></pre>
+<p>The system uses a 24-hour clock. Hours must be between 0 and 23. Minutes and seconds must be between 0 and 59.</p>
+<p>Example:</p>
+<pre><code>MPX&gt; set time 18:35:00
+The current time is 18:35:00
+</code></pre>
+<p>If an invalid time is entered, MPX displays an error message instead of changing the time.</p>
+<h3>4.5 get date</h3>
+<p>The <code>get date</code> command displays the current system date stored in the real-time clock.</p>
+<p>Usage:</p>
+<pre><code>get date
+</code></pre>
+<p>Example:</p>
+<pre><code>MPX&gt; get date
+The current date is 09/10/2026
+</code></pre>
+<p>The date is displayed in the format:</p>
+<pre><code>mm/dd/yyyy
+</code></pre>
+<h3>4.6 set date</h3>
+<p>The <code>set date</code> command changes the current system date.</p>
+<p>Usage:</p>
+<pre><code>set date mm/dd/yy
+</code></pre>
+<p>The month must be between 1 and 12. The day must be valid for the specified month. The year is entered as a two-digit value between 00 and 99.</p>
+<p>Example:</p>
+<pre><code>MPX&gt; set date 09/10/26
+The current date is 09/10/2026
+</code></pre>
+<p>MPX checks that the selected day exists in the specified month. Leap years are also taken into account when setting February dates.</p>
+<h3>4.7 shutdown</h3>
+<p>The <code>shutdown</code> command exits the MPX command handler and allows the system to halt.</p>
+<p>Usage:</p>
+<pre><code>shutdown
+</code></pre>
+<p>MPX asks the user for confirmation before shutting down.</p>
+<p>Example:</p>
+<pre><code>MPX&gt; shutdown
+Shut down MPX? Type &quot;yes&quot; to confirm: yes
+klogv: Starting system shutdown procedure...
+klogv: Halting CPU...
+</code></pre>
+<p>To cancel the shutdown, enter anything other than <code>yes</code> or <code>y</code>.</p>
+<p>Example:</p>
+<pre><code>MPX&gt; shutdown
+Shut down MPX? Type &quot;yes&quot; to confirm: no
+Shutdown cancelled.
+</code></pre>
+<h2>5. Keyboard Input</h2>
+<p>MPX receives user input through the serial port rather than a standard keyboard device.</p>
+<p>The command interface supports normal alphanumeric characters, spaces, and special keyboard keys.</p>
+<p>Supported input includes:</p>
+<ul>
+<li>Letters <code>A-Z</code> and <code>a-z</code></li>
+<li>Numbers <code>0-9</code></li>
+<li>Space</li>
+<li>Backspace</li>
+<li>Delete</li>
+<li>Left arrow</li>
+<li>Right arrow</li>
+<li>Up arrow</li>
+<li>Down arrow</li>
+<li>Carriage return</li>
+<li>Newline</li>
+</ul>
+<p>Backspace and Delete can be used to remove characters while entering a command. The left and right arrow keys can be used to move the cursor within the current input.</p>
+<p>The up and down arrow keys are recognized but do not provide command history.</p>
+<p>Because serial input does not automatically echo characters, MPX provides user feedback while characters are entered.</p>
+<h2>6. Error Messages</h2>
+<p>MPX provides messages when a command is not recognized or when invalid information is entered.</p>
+<h3>Unknown command</h3>
+<p>If an unknown command is entered, MPX displays:</p>
+<pre><code>Unrecognized command. Type &quot;help&quot; for a list.
+</code></pre>
+<p>The user can then enter <code>help</code> to see the available commands.</p>
+<h3>Invalid time</h3>
+<p>If an invalid time is entered, MPX displays an error describing the valid range.</p>
+<p>For example:</p>
+<pre><code>Error: hours must be between 0 and 23.
+</code></pre>
+<h3>Invalid date</h3>
+<p>If an invalid date is entered, MPX displays an error.</p>
+<p>For example:</p>
+<pre><code>Error: that day does not exist in the month given.
+</code></pre>
+<h3>Incorrect command format</h3>
+<p>If a command does not contain the required information, MPX displays the correct usage.</p>
+<p>For example:</p>
+<pre><code>Usage: set time hh:mm:ss   (24 hour clock)
+</code></pre>
+<p>The user can also use the <code>help</code> command to see the correct format for a command.</p>
+<h2>7. Example Session</h2>
+<p>The following is an example of a typical MPX R1 session:</p>
+<pre><code>Welcome to MPX R1 1.0. Type &quot;help&quot; for a list of commands.
+
+MPX&gt; help
+MPX commands. Type &quot;help &lt;command&gt;&quot; for details.
+
+  help [command]      List commands, or explain one
+  version             Show the version and build date
+  get time            Show the current time
+  set time hh:mm:ss   Set the current time
+  get date            Show the current date
+  set date mm/dd/yy   Set the current date
+  shutdown            Halt MPX (asks for confirmation)
+
+MPX&gt; version
+MPX version R1 1.0
+Compiled Sep 10 2026 at 14:32:24
+
+MPX&gt; get time
+The current time is 18:38:38
+
+MPX&gt; set time 18:35:00
+The current time is 18:35:00
+
+MPX&gt; get date
+The current date is 09/10/2026
+
+MPX&gt; set date 09/10/26
+The current date is 09/10/2026
+
+MPX&gt; shutdown
+Shut down MPX? Type &quot;yes&quot; to confirm: yes
+klogv: Starting system shutdown procedure...
+klogv: Halting CPU...
+</code></pre>
+<p>The session ends after the shutdown command is confirmed.</p>
