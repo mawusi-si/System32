@@ -26,7 +26,7 @@ struct pcb{
     int priority;
 
     int state;
-    int suspend;
+    int suspended;
 
     unsigned char *stack;
     unsigned char *stack_pointer;

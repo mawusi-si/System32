@@ -1,11 +1,12 @@
 #include <mpx/device.h>
 #include <mpx/rtc.h>
+#include <mpx/pcb.h>
 #include <string.h>
 #include <sys_req.h>
 
 #include "command_handler.h"
 
-#define VERSION "R1 1.0"
+#define VERSION "R2 1.0"
 #define LINE_MAX 100
 
 
@@ -72,6 +73,32 @@ static int parse_numbers(const char *s, int *out, int n)
 		}
 	}
 	return found == n;
+}
+
+static int parse_one_number(const char *s, int *value)
+{
+	int number = 0;
+	int found = 0;
+
+	while (*s == ' '){
+		s++;
+	}
+	while (*s >= '0' && *s <= '9'){
+		number = number * 10 + (*s - '0');
+		s++;
+		found = 1;
+	}
+	while (*s == ' '){
+		s++;
+	}
+	if (*s != '\0'){
+		return 0;
+	}
+	if (!found){
+		return 0;
+	}
+	*value = number;
+	return 1;
 }
 
 static int is_leap_year(int full_year)
@@ -180,6 +207,95 @@ static void cmd_set_date(const char *args)
 	cmd_get_date();
 }
 
+
+
+static void print_int(int value)
+{
+	char buffer[12];
+	int i = 0;
+	int j;
+
+	if (value == 0){
+		print("0");
+		return;
+	}
+	if (value < 0) {
+		print("-");
+		value = -value;
+	}
+	while (value > 0){
+		buffer[i++] = (char)('0' + (value % 10));
+		value /= 10;
+	}
+	for (j = i - 1; j >= 0; j--){
+		char c[2];
+
+		c[0] = buffer[j];
+		c[1] = '\0';
+
+		print(c);
+	}
+}
+
+static const char *class_name(int class)
+{
+	if (class == SYSTEM_PROCESS){
+		return "System";
+	}
+	return "User";
+}
+
+static const char *state_name(int state)
+{
+	if(state == READY) {
+		return "Ready";
+	}
+	if (state == RUNNING){
+		return "Running";
+	}
+	if (state == BLOCKED){
+		return "Blocked";
+	}
+	return "Unknown";
+}
+
+static void show_pcb(struct pcb *p)
+{
+	if (p == NULL){
+		return;
+	}
+
+	print("Name: ");
+	print(p->name);
+	print ("\r\n");
+
+	print("Class: ");
+	print(class_name(p->class));
+	print("\r\n");
+
+	print("State: ");
+	print(state_name(p->state));
+	print("\r\n");
+
+	print ("Suspended");
+
+	if (p->suspended == SUSPENDED){
+		print("Yes");
+	}else{
+		print("No");
+	}
+	print("\r\n");
+
+	print ("priority: ");
+	print_int(p->priority);
+	print("\r\n\r\n");
+}
+
+static void cmd_create(const char *args)
+{
+	
+}
+
 static void cmd_help(const char *args)
 {
 	if (match(args, "version")) {
@@ -273,3 +389,5 @@ void command_handler(void)
 		}
 	}
 }
+
+
