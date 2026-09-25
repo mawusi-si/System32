@@ -277,7 +277,7 @@ static void show_pcb(struct pcb *p)
 	print(state_name(p->state));
 	print("\r\n");
 
-	print ("Suspended");
+    print("Suspended: ");
 
 	if (p->suspended == SUSPENDED){
 		print("Yes");
@@ -286,7 +286,7 @@ static void show_pcb(struct pcb *p)
 	}
 	print("\r\n");
 
-	print ("priority: ");
+	print("Priority: ");
 	print_int(p->priority);
 	print("\r\n\r\n");
 }
@@ -310,13 +310,13 @@ static void cmd_create(const char *args)
 	while (*args == ' '){
 		args++;
 	}
-	if (strcmp(args, "0") == 0) {
-		class = USER_PROCESS;
-	} else if (strcmp(args, "1") == 0){
-		class = SYSTEM_PROCESS;
-	} else {
-		print("Error: class must be 0 (User) or 1 (System).\r\n");
-		return;
+	if (*args == '0' && (args[1] == ' ' || args[1] == '\0')) {
+        class = USER_PROCESS;
+    } else if (*args == '1' && (args[1] == ' ' || args[1] == '\0')) {
+        class = SYSTEM_PROCESS;
+    } else {
+        print("Error: class must be 0 (User) or 1 (System).\r\n");
+        return;
 	}
 
 	/* Move to priority*/
@@ -330,6 +330,12 @@ static void cmd_create(const char *args)
 		print("Usage: create <name> <class> <priority>\r\n");
 		return;
 	}
+
+	if (priority < 0 || priority > 9){
+        print("Error: priority must be between 0 and 9.\r\n");
+        return;
+    }
+
 	if (pcb_find(name) != NULL){
 		print("Error: a process with that name already exists.\r\n");
 		return;
@@ -392,13 +398,19 @@ static void cmd_block(const char *args)
 		return;
 	}
 	if (p->class == SYSTEM_PROCESS){
-		print("Error: system process cannot be blocked.\r\n");
-		return;
-	}
-	if (pcb_remove(p) != 0) {
-		print("Error: could not remove PCB from its queue.\r\n");
-		return;
-	}
+        print("Error: system process cannot be blocked.\r\n");
+        return;
+}
+
+if (p->state == BLOCKED){
+        print("Error: process is already blocked.\r\n");
+        return;
+}
+
+if (pcb_remove(p) != 0) {
+        print("Error: could not remove PCB from its queue.\r\n");
+        return;
+}
 	p->state = BLOCKED;
 
 	pcb_insert(p);
@@ -432,7 +444,7 @@ static void cmd_unblock(const char *args)
 
 	pcb_insert(p);
 
-	print("PCB unblocked successfully");
+	print("PCB unblocked successfully.\r\n");
 }
 
 
@@ -527,7 +539,7 @@ static void cmd_set_priority(const char *args)
 	p = pcb_find(name);
 
 	if (p == NULL){
-		print("Error: prcoess not found.\r\n");
+		print("Error: process not found.\r\n");
 		return;
 	}
 	if (p->class == SYSTEM_PROCESS){
@@ -565,22 +577,36 @@ static void cmd_show_pcb(const char *args)
 
 static void cmd_show_ready(void)
 {
-	struct pcb *current = pcb_ready_head();
+    struct pcb *current = pcb_ready_head();
 
-	while (current != NULL){
-		show_pcb(current);
-		current = current->next;
-	}
+    while (current != NULL){
+        show_pcb(current);
+        current = current->next;
+    }
+
+    current = pcb_suspended_ready_head();
+
+    while (current != NULL){
+        show_pcb(current);
+        current = current->next;
+    }
 }
 
 static void cmd_show_blocked(void)
 {
-	struct pcb *current = pcb_blocked_head();
+    struct pcb *current = pcb_blocked_head();
 
-	while (current != NULL){
-		show_pcb(current);
-		current = current->next;
-	}
+    while (current != NULL){
+        show_pcb(current);
+        current = current->next;
+    }
+
+    current = pcb_suspended_blocked_head();
+
+    while (current != NULL){
+        show_pcb(current);
+        current = current->next;
+    }
 }
 
 static void cmd_show_all(void)
@@ -615,12 +641,48 @@ static void cmd_show_all(void)
 
 static void cmd_help(const char *args)
 {
-	if (match(args, "version")) {
-		print("version - Print the MPX version and the date it was built.\r\n"
-		      "Usage: version\r\n");
+        if (match(args, "version")) {
+                print("version - Print the MPX version and the date it was built.\r\n"
+                      "Usage: version\r\n");
+        } else if (match(args, "create")) {
+                print("create - Create a new PCB.\r\n"
+                      "Usage: create <name> <class> <priority>\r\n"
+                      "Class: 0 = User, 1 = System. Priority: 0-9.\r\n");
+        } else if (match(args, "delete")) {
+            print("delete - Delete a user PCB.\r\n"
+                  "Usage: delete <name>\r\n");
+    } else if (match(args, "block")) {
+            print("block - Move a user PCB to the blocked state.\r\n"
+                  "Usage: block <name>\r\n");
+    } else if (match(args, "unblock")) {
+            print("unblock - Move a blocked PCB to the ready state.\r\n"
+                  "Usage: unblock <name>\r\n");
+    } else if (match(args, "suspend")) {
+            print("suspend - Suspend a user PCB.\r\n"
+                  "Usage: suspend <name>\r\n");
+    } else if (match(args, "resume")) {
+            print("resume - Resume a suspended PCB.\r\n"
+                  "Usage: resume <name>\r\n");
+    } else if (match(args, "set priority")) {
+            print("set priority - Change a user PCB priority.\r\n"
+                  "Usage: set priority <name> <priority>\r\n"
+                  "Priority must be between 0 and 9.\r\n");
+    } else if (match(args, "show pcb")) {
+            print("show pcb - Display information about one PCB.\r\n"
+                  "Usage: show pcb <name>\r\n");
+    } else if (match(args, "show ready")) {
+            print("show ready - Display all PCBs in the ready state.\r\n"
+                  "Usage: show ready\r\n");
+    } else if (match(args, "show blocked")) {
+            print("show blocked - Display all PCBs in the blocked state.\r\n"
+                  "Usage: show blocked\r\n");
+    } else if (match(args, "show all")) {
+            print("show all - Display all PCBs.\r\n"
+                  "Usage: show all\r\n");
+	
 	} else if (match(args, "get time")) {
 		print("get time - Read the current time from the real time clock.\r\n"
-		      "Usage: get time\r\n");
+		 	"Usage: get time\r\n");
 	} else if (match(args, "set time")) {
 		print("set time - Write a new time to the real time clock.\r\n"
 		      "Usage: set time hh:mm:ss   (24 hour clock)\r\n"

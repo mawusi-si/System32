@@ -158,6 +158,9 @@ struct pcb *pcb_allocate(void)
         return NULL;
     }
 
+    /* Initialize PCB before assigning the stack pointer */
+    memset(p, 0, sizeof(struct pcb));
+
     p->stack = sys_alloc_mem(PCB_STACK_SIZE);
 
     if (p->stack == NULL){
@@ -165,20 +168,19 @@ struct pcb *pcb_allocate(void)
         return NULL;
     }
 
-    /*Initialize the PCP and stack*/
-    memset(p,0, sizeof(struct pcb));
+    /* Initialize stack */
     memset(p->stack, 0, PCB_STACK_SIZE);
 
     p->stack_pointer =
         p->stack + PCB_STACK_SIZE - sizeof(void *);
 
-        p->class = USER_PROCESS;
-        p->priority = 0;
-        p->state = READY;
-        p->suspended = NOT_SUSPENDED;
-        p->queued = 0;
+    p->class = USER_PROCESS;
+    p->priority = 0;
+    p->state = READY;
+    p->suspended = NOT_SUSPENDED;
+    p->queued = 0;
 
-        return p;
+    return p;
 }
 
 /*Free a PCB and its stack*/
