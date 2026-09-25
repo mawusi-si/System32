@@ -45,4 +45,8 @@ struct pcb *pcb_find(const char *name);
 void pcb_insert(struct pcb *pcb);
 int pcb_remove(struct pcb *pcb);
 
+struct pcb *pcb_ready_head(void);
+struct pcb *pcb_blocked_head(void);
+struct pcb *pcb_suspended_ready_head(void);
+struct pcb *pcb_suspended_blocked_head(void);
 #endif

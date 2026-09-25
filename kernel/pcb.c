@@ -340,3 +340,23 @@ int pcb_remove(struct pcb *p)
 
     return 0;
 }
+
+struct pcb *pcb_ready_head(void)
+{
+    return ready_head;
+}
+
+struct pcb *pcb_blocked_head(void)
+{
+    return blocked_head;
+}
+
+struct pcb *pcb_suspended_ready_head(void)
+{
+    return suspended_ready_head;
+}
+
+struct pcb *pcb_suspended_blocked_head(void)
+{
+    return suspended_blocked_head;
+}

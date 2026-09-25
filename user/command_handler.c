@@ -293,7 +293,324 @@ static void show_pcb(struct pcb *p)
 
 static void cmd_create(const char *args)
 {
-	
+	char name[PCB_NAME_LENGTH];
+	int class;
+	int priority;
+	size_t i = 0;
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	while (*args != '\0' && *args != ' ' && i < PCB_NAME_LENGTH - 1){
+		name[i++] = *args++;
+	}
+	name[i] = '\0';
+
+	while (*args == ' '){
+		args++;
+	}
+	if (strcmp(args, "0") == 0) {
+		class = USER_PROCESS;
+	} else if (strcmp(args, "1") == 0){
+		class = SYSTEM_PROCESS;
+	} else {
+		print("Error: class must be 0 (User) or 1 (System).\r\n");
+		return;
+	}
+
+	/* Move to priority*/
+	while (*args != '\0' && *args != ' '){
+		args++;
+	}
+	while (*args == ' '){
+		args++;
+	}
+	if (!parse_one_number(args, &priority)){
+		print("Usage: create <name> <class> <priority>\r\n");
+		return;
+	}
+	if (pcb_find(name) != NULL){
+		print("Error: a process with that name already exists.\r\n");
+		return;
+	}
+	p = pcb_setup(name, class, priority);
+
+	if (p == NULL){
+		print("Error: could not create PCB.\r\n");
+		return;
+	}
+	pcb_insert(p);
+
+	print("PCB created successfully.\r\n");
+}
+
+static void cmd_delete(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	if (*args == '\0'){
+		print("Usage: delete <name>\r\n");
+		return;
+	}
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	if (p->class == SYSTEM_PROCESS){
+		print("Error: system processes cannot be deleted.\r\n");
+		return;
+	}
+	if (pcb_remove(p) != 0) {
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	if (pcb_free(p) != 0) {
+		print("Error: could not free PCB memory.\r\n");
+		return;
+	}
+	print("PCB deleted successfully.\r\n");
+}
+
+
+static void cmd_block(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	if (p->class == SYSTEM_PROCESS){
+		print("Error: system process cannot be blocked.\r\n");
+		return;
+	}
+	if (pcb_remove(p) != 0) {
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	p->state = BLOCKED;
+
+	pcb_insert(p);
+
+	print("PCB blocked successfully.\r\n");
+}
+
+
+static void cmd_unblock(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	if (p->state != BLOCKED){
+		print("Error: process is not blocked.\r\n");
+		return;
+	}
+	if (pcb_remove(p) != 0){
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	p->state = READY;
+
+	pcb_insert(p);
+
+	print("PCB unblocked successfully");
+}
+
+
+static void cmd_suspend(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	if (p->class == SYSTEM_PROCESS){
+		print("Error: system processes cannot be suspended.\r\n");
+		return;
+	}
+	if (p->suspended == SUSPENDED){
+		print("Error: process is already suspended.\r\n");
+		return;
+	}
+	if (pcb_remove(p) != 0){
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	p->suspended = SUSPENDED;
+
+	pcb_insert(p);
+
+	print("PCB suspended successfully.\r\n");
+}
+
+
+static void cmd_resume(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	if (p->suspended != SUSPENDED){
+		print("Error: process is not suspended.\r\n");
+		return;
+	}
+	if (pcb_remove(p) != 0){
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	p->suspended = NOT_SUSPENDED;
+
+	pcb_insert(p);
+
+	print("PCB resumed successfully.\r\n");
+}
+
+
+static void cmd_set_priority(const char *args)
+{
+	char name[PCB_NAME_LENGTH];
+	size_t i = 0;
+	int priority;
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+	while (*args != '\0' && *args != ' ' && i < PCB_NAME_LENGTH -1){
+		name[i++] = *args++;
+	}
+	name [i] = '\0';
+
+	while (*args == ' '){
+		args++;
+	}
+	if (!parse_one_number(args, &priority)){
+		print("Usage: set priority <name> <priority>\r\n");
+		return;
+	}
+	if (priority < 0 || priority > 9){
+		print("Error: priority must be between 0 and 9.\r\n");
+		return;
+	}
+	p = pcb_find(name);
+
+	if (p == NULL){
+		print("Error: prcoess not found.\r\n");
+		return;
+	}
+	if (p->class == SYSTEM_PROCESS){
+		print("Error: system process priority cannot be changed.\r\n");
+		return;
+	}
+	if(pcb_remove(p) != 0){
+		print("Error: could not remove PCB from its queue.\r\n");
+		return;
+	}
+	p->priority = priority;
+
+	pcb_insert(p);
+
+	print("PCB priority changed successfully.\r\n");
+}
+
+
+static void cmd_show_pcb(const char *args)
+{
+	struct pcb *p;
+
+	while (*args == ' '){
+		args++;
+	}
+
+	p = pcb_find(args);
+
+	if (p == NULL){
+		print("Error: process not found.\r\n");
+		return;
+	}
+	show_pcb(p);
+}
+
+static void cmd_show_ready(void)
+{
+	struct pcb *current = pcb_ready_head();
+
+	while (current != NULL){
+		show_pcb(current);
+		current = current->next;
+	}
+}
+
+static void cmd_show_blocked(void)
+{
+	struct pcb *current = pcb_blocked_head();
+
+	while (current != NULL){
+		show_pcb(current);
+		current = current->next;
+	}
+}
+
+static void cmd_show_all(void)
+{
+	struct pcb *current;
+
+	current = pcb_ready_head();
+
+	while (current !=NULL){
+		show_pcb(current);
+		current = current->next;
+	}
+	current = pcb_blocked_head();
+
+	while (current != NULL){
+		show_pcb(current);
+		current = current->next;
+	}
+	current = pcb_suspended_ready_head();
+
+	while (current != NULL){
+		show_pcb(current);
+		current = current->next;
+	}
+	current = pcb_suspended_blocked_head();
+
+	while (current != NULL){
+		show_pcb(current);
+		current = current->next;
+	}
 }
 
 static void cmd_help(const char *args)
@@ -326,13 +643,24 @@ static void cmd_help(const char *args)
 	} else {
 		print("MPX commands. Type \"help <command>\" for details.\r\n"
 		      "\r\n"
-		      "  help [command]      List commands, or explain one\r\n"
-		      "  version             Show the version and build date\r\n"
-		      "  get time            Show the current time\r\n"
-		      "  set time hh:mm:ss   Set the current time\r\n"
-		      "  get date            Show the current date\r\n"
-		      "  set date mm/dd/yy   Set the current date\r\n"
-		      "  shutdown            Halt MPX (asks for confirmation)\r\n");
+		      "  help [command]                 List commands, or explain one\r\n"
+		      "  version             			Show the version and build date\r\n"
+			  "  create <name> <class> <prio>	Create a PCB\r\n"
+			  "  delete <name>					Delete a PCB\r\n"
+			  "  block <name>					Block a PCB\r\n"
+			  "  unblock <name>					Unblock a PCB\r\n"
+			  "  suspend <name>					Suspend a PCB\r\n"
+			  "  resume <name>					Resume a PCB\r\n"
+			  "  set priority <name> <prio>		Change priority\r\n"
+			  "  show pcb <name>				Show one PCB\r\n"
+			  "  show ready 					Show ready PCBs\r\n"
+			  "  show blocked					Show blocked PCBs\r\n"
+			  "  show all						Show all PCBs\r\n"
+		      "  get time            			Show the current time\r\n"
+		      "  set time hh:mm:ss   			Set the current time\r\n"
+		      "  get date            			Show the current date\r\n"
+		      "  set date mm/dd/yy   			Set the current date\r\n"
+		      "  shutdown            			Halt MPX (asks for confirmation)\r\n");
 	}
 }
 
@@ -372,6 +700,29 @@ void command_handler(void)
 			cmd_help(args);
 		} else if (match(line, "version") != 0) {
 			cmd_version();
+		} else if ((args = match (line, "create")) != 0){
+			cmd_create(args);
+		} else if ((args = match (line, "delete")) != 0){
+			cmd_delete(args);
+		} else if ((args = match(line, "block")) != 0){
+			cmd_block(args);
+		} else if ((args = match(line, "unblock")) != 0){
+			cmd_unblock(args);
+		} else if ((args = match(line, "suspend")) != 0){
+			cmd_suspend(args);
+		}else if ((args = match(line, "resume")) != 0){
+			cmd_resume(args);
+		} else if ((args = match(line, "set priority")) != 0){
+			cmd_set_priority(args);
+		} else if ((args = match(line, "show pcb")) != 0){
+			cmd_show_pcb(args);
+		} else if (match(line, "show ready") != 0){
+			cmd_show_ready();
+		} else if (match(line, "show blocked") != 0){
+			cmd_show_blocked();
+		} else if (match(line, "show all") != 0){
+			cmd_show_all();	
+
 		} else if (match(line, "get time") != 0) {
 			cmd_get_time();
 		} else if ((args = match(line, "set time")) != 0) {
