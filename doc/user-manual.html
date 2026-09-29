@@ -1,50 +1,64 @@
-<h1>MPX R1 User Manual</h1>
+<h1>R1 User Manual</h1>
+
 <h2>1. Introduction</h2>
+
 <p>The MPX R1 User Manual explains how to use the MPX operating system command interface. It is intended for users who are unfamiliar with MPX and provides the commands and information needed to interact with the system.</p>
+
 <p>R1 provides a serial-based command interface that allows the user to view the MPX version, read and change the system date and time, request command help, and safely shut down the system.</p>
+
+<p>The primary features introduced in R1 include:</p>
+
+<ul>
+    <li>Serial-based command input and output</li>
+    <li>Command help</li>
+    <li>MPX version information</li>
+    <li>System time display and modification</li>
+    <li>System date display and modification</li>
+    <li>Safe system shutdown</li>
+</ul>
+
 <h2>2. Starting MPX</h2>
+
 <p>To start MPX, open a terminal in the MPX project directory and build the system:</p>
+
 <pre><code>make
 </code></pre>
+
 <p>After the build completes, start MPX with:</p>
+
 <pre><code>./mpx.sh
 </code></pre>
+
 <p>MPX will initialize the system and display the command interface. When MPX is ready, the user will see a welcome message followed by the <code>MPX&gt;</code> prompt.</p>
+
 <p>Example:</p>
-<pre><code>Welcome to MPX R1 1.0. Type &quot;help&quot; for a list of commands.
+
+<pre><code>Welcome to MPX R1 1.0. Type "help" for a list of commands.
 
 MPX&gt;
 </code></pre>
+
 <p>The <code>MPX&gt;</code> prompt means that MPX is ready to receive a command.</p>
+
 <h2>3. MPX Command Prompt</h2>
+
 <p>MPX uses a text-based command interface through the serial port. Commands are entered at the <code>MPX&gt;</code> prompt.</p>
+
 <p>After entering a command, press <strong>Enter</strong> to execute it. MPX will display the result and then provide another <code>MPX&gt;</code> prompt.</p>
-<p>For example:</p>
+
+<p>Example:</p>
+
 <pre><code>MPX&gt; version
 MPX version R1 1.0
 Compiled Sep 10 2026 at 14:32:24
 
 MPX&gt;
 </code></pre>
-<p>Commands must be entered using the command names and formats described in this manual.</p>
-<h2>4. Commands</h2>
-<h3>4.1 help</h3>
-<p>The <code>help</code> command displays information about the available MPX commands.</p>
-<p>Usage:</p>
-<pre><code>help
-</code></pre>
-<p>Example:</p>
-<pre><code>MPX&gt; help
-</code></pre>
-<p>The command can also be used with a specific command to display additional information.</p>
-<p>Usage:</p>
-<pre><code>help &lt;command&gt;
-</code></pre>
-<p>Example:</p>
-<pre><code>MPX&gt; help set time
-</code></pre>
-<p>This displays the purpose, usage, and an example for the <code>set time</code> command.</p>
-<p>The available commands are:</p>
+
+<h2>4. R1 Commands</h2>
+
+<p>The following commands are available in R1:</p>
+
 <pre><code>help [command]
 version
 get time
@@ -53,138 +67,233 @@ get date
 set date mm/dd/yy
 shutdown
 </code></pre>
+
+<h3>4.1 help</h3>
+
+<p>The <code>help</code> command displays information about the available MPX commands.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>help
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; help
+</code></pre>
+
+<p>The command can also be used with a specific command to display additional information.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>help &lt;command&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; help set time
+</code></pre>
+
+<p>This displays the purpose and usage of the <code>set time</code> command.</p>
+
 <h3>4.2 version</h3>
+
 <p>The <code>version</code> command displays the current MPX version and the date and time when the system was compiled.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>version
 </code></pre>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; version
 MPX version R1 1.0
 Compiled Sep 10 2026 at 14:32:24
 </code></pre>
-<p>The version information is updated for each module.</p>
+
 <h3>4.3 get time</h3>
+
 <p>The <code>get time</code> command displays the current system time stored in the real-time clock.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>get time
 </code></pre>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; get time
 The current time is 18:38:38
 </code></pre>
-<p>The time is displayed using a 24-hour clock in the format:</p>
+
+<p>The time is displayed using a 24-hour clock in the following format:</p>
+
 <pre><code>hh:mm:ss
 </code></pre>
+
 <h3>4.4 set time</h3>
+
 <p>The <code>set time</code> command changes the current system time.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>set time hh:mm:ss
 </code></pre>
-<p>The system uses a 24-hour clock. Hours must be between 0 and 23. Minutes and seconds must be between 0 and 59.</p>
+
+<p>The system uses a 24-hour clock. Valid values are:</p>
+
+<ul>
+    <li>Hours: <code>0-23</code></li>
+    <li>Minutes: <code>0-59</code></li>
+    <li>Seconds: <code>0-59</code></li>
+</ul>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; set time 18:35:00
 The current time is 18:35:00
 </code></pre>
-<p>If an invalid time is entered, MPX displays an error message instead of changing the time.</p>
+
+<p>If an invalid time is entered, MPX displays an error message instead of changing the system time.</p>
+
 <h3>4.5 get date</h3>
+
 <p>The <code>get date</code> command displays the current system date stored in the real-time clock.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>get date
 </code></pre>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; get date
 The current date is 09/10/2026
 </code></pre>
-<p>The date is displayed in the format:</p>
+
+<p>The date is displayed in the following format:</p>
+
 <pre><code>mm/dd/yyyy
 </code></pre>
+
 <h3>4.6 set date</h3>
+
 <p>The <code>set date</code> command changes the current system date.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>set date mm/dd/yy
 </code></pre>
-<p>The month must be between 1 and 12. The day must be valid for the specified month. The year is entered as a two-digit value between 00 and 99.</p>
+
+<p>The month must be between <code>1</code> and <code>12</code>. The day must be valid for the selected month. The year must be a two-digit value between <code>00</code> and <code>99</code>.</p>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; set date 09/10/26
 The current date is 09/10/2026
 </code></pre>
-<p>MPX checks that the selected day exists in the specified month. Leap years are also taken into account when setting February dates.</p>
+
+<p>MPX verifies that the selected day exists in the specified month and accounts for leap years when validating dates in February.</p>
+
 <h3>4.7 shutdown</h3>
+
 <p>The <code>shutdown</code> command exits the MPX command handler and allows the system to halt.</p>
-<p>Usage:</p>
+
+<p><strong>Usage:</strong></p>
+
 <pre><code>shutdown
 </code></pre>
+
 <p>MPX asks the user for confirmation before shutting down.</p>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; shutdown
-Shut down MPX? Type &quot;yes&quot; to confirm: yes
+Shut down MPX? Type "yes" to confirm: yes
 klogv: Starting system shutdown procedure...
 klogv: Halting CPU...
 </code></pre>
+
 <p>To cancel the shutdown, enter anything other than <code>yes</code> or <code>y</code>.</p>
+
 <p>Example:</p>
+
 <pre><code>MPX&gt; shutdown
-Shut down MPX? Type &quot;yes&quot; to confirm: no
+Shut down MPX? Type "yes" to confirm: no
 Shutdown cancelled.
 </code></pre>
+
 <h2>5. Keyboard Input</h2>
+
 <p>MPX receives user input through the serial port rather than a standard keyboard device.</p>
-<p>The command interface supports normal alphanumeric characters, spaces, and special keyboard keys.</p>
+
+<p>The command interface supports normal alphanumeric characters, spaces, and several special keyboard keys.</p>
+
 <p>Supported input includes:</p>
+
 <ul>
-<li>Letters <code>A-Z</code> and <code>a-z</code></li>
-<li>Numbers <code>0-9</code></li>
-<li>Space</li>
-<li>Backspace</li>
-<li>Delete</li>
-<li>Left arrow</li>
-<li>Right arrow</li>
-<li>Up arrow</li>
-<li>Down arrow</li>
-<li>Carriage return</li>
-<li>Newline</li>
+    <li>Letters <code>A-Z</code> and <code>a-z</code></li>
+    <li>Numbers <code>0-9</code></li>
+    <li>Space</li>
+    <li>Backspace</li>
+    <li>Delete</li>
+    <li>Left Arrow</li>
+    <li>Right Arrow</li>
+    <li>Up Arrow</li>
+    <li>Down Arrow</li>
+    <li>Enter</li>
 </ul>
-<p>Backspace and Delete can be used to remove characters while entering a command. The left and right arrow keys can be used to move the cursor within the current input.</p>
-<p>The up and down arrow keys are recognized but do not provide command history.</p>
-<p>Because serial input does not automatically echo characters, MPX provides user feedback while characters are entered.</p>
-<h2>6. Error Messages</h2>
-<p>MPX provides messages when a command is not recognized or when invalid information is entered.</p>
-<h3>Unknown command</h3>
+
+<p>Backspace and Delete can be used to remove characters while entering a command.</p>
+
+<p>The Left and Right Arrow keys can be used to move the cursor within the current input line.</p>
+
+<p>The Up and Down Arrow keys are recognized but do not provide command history.</p>
+
+<h2>6. R1 Error Messages</h2>
+
+<p>MPX provides error messages when a command is not recognized or invalid information is entered.</p>
+
+<h3>6.1 Unknown Command</h3>
+
 <p>If an unknown command is entered, MPX displays:</p>
-<pre><code>Unrecognized command. Type &quot;help&quot; for a list.
+
+<pre><code>Unrecognized command. Type "help" for a list.
 </code></pre>
-<p>The user can then enter <code>help</code> to see the available commands.</p>
-<h3>Invalid time</h3>
+
+<h3>6.2 Invalid Time</h3>
+
 <p>If an invalid time is entered, MPX displays an error describing the valid range.</p>
-<p>For example:</p>
+
+<p>Example:</p>
+
 <pre><code>Error: hours must be between 0 and 23.
 </code></pre>
-<h3>Invalid date</h3>
+
+<h3>6.3 Invalid Date</h3>
+
 <p>If an invalid date is entered, MPX displays an error.</p>
-<p>For example:</p>
+
+<p>Example:</p>
+
 <pre><code>Error: that day does not exist in the month given.
 </code></pre>
-<h3>Incorrect command format</h3>
+
+<h3>6.4 Incorrect Command Format</h3>
+
 <p>If a command does not contain the required information, MPX displays the correct usage.</p>
-<p>For example:</p>
+
+<p>Example:</p>
+
 <pre><code>Usage: set time hh:mm:ss   (24 hour clock)
 </code></pre>
-<p>The user can also use the <code>help</code> command to see the correct format for a command.</p>
-<h2>7. Example Session</h2>
-<p>The following is an example of a typical MPX R1 session:</p>
-<pre><code>Welcome to MPX R1 1.0. Type &quot;help&quot; for a list of commands.
+
+<h2>7. Example R1 Session</h2>
+
+<pre><code>Welcome to MPX R1 1.0. Type "help" for a list of commands.
 
 MPX&gt; help
-MPX commands. Type &quot;help &lt;command&gt;&quot; for details.
-
-  help [command]      List commands, or explain one
-  version             Show the version and build date
-  get time            Show the current time
-  set time hh:mm:ss   Set the current time
-  get date            Show the current date
-  set date mm/dd/yy   Set the current date
-  shutdown            Halt MPX (asks for confirmation)
 
 MPX&gt; version
 MPX version R1 1.0
@@ -203,8 +312,457 @@ MPX&gt; set date 09/10/26
 The current date is 09/10/2026
 
 MPX&gt; shutdown
-Shut down MPX? Type &quot;yes&quot; to confirm: yes
+Shut down MPX? Type "yes" to confirm: yes
 klogv: Starting system shutdown procedure...
 klogv: Halting CPU...
 </code></pre>
-<p>The session ends after the shutdown command is confirmed.</p>
+
+<hr />
+
+<h1>R2 User Manual</h1>
+
+<h2>1. Introduction</h2>
+
+<p>MPX R2 extends the functionality implemented in R1 by introducing Process Control Blocks, process queues, and process-management commands.</p>
+
+<p>All commands introduced in R1 remain available in R2. R2 adds functionality that allows users to create, delete, block, unblock, suspend, resume, reprioritize, and inspect processes.</p>
+
+<p>The primary features introduced in R2 include:</p>
+
+<ul>
+    <li>Process Control Block creation</li>
+    <li>Process deletion</li>
+    <li>Ready and blocked process states</li>
+    <li>Process suspension and resumption</li>
+    <li>Process priority management</li>
+    <li>Ready and blocked process queues</li>
+    <li>Suspended process queues</li>
+    <li>PCB information display commands</li>
+</ul>
+
+<h2>2. Process Control Blocks</h2>
+
+<p>A Process Control Block, or PCB, is a data structure used by MPX to store information about a process.</p>
+
+<p>Each PCB contains information including:</p>
+
+<ul>
+    <li>Process name</li>
+    <li>Process class</li>
+    <li>Priority</li>
+    <li>Execution state</li>
+    <li>Suspension state</li>
+    <li>Process stack information</li>
+    <li>Queue information</li>
+</ul>
+
+<h2>3. Process Classes</h2>
+
+<p>MPX supports two process classes:</p>
+
+<table>
+    <tr>
+        <th>Value</th>
+        <th>Class</th>
+    </tr>
+    <tr>
+        <td>0</td>
+        <td>User Process</td>
+    </tr>
+    <tr>
+        <td>1</td>
+        <td>System Process</td>
+    </tr>
+</table>
+
+<p>User processes may be managed using the R2 process commands.</p>
+
+<p>System processes are protected from several operations, including deletion, blocking, suspension, and priority modification.</p>
+
+<h2>4. Process States</h2>
+
+<p>Each process has an execution state.</p>
+
+<table>
+    <tr>
+        <th>State</th>
+        <th>Description</th>
+    </tr>
+    <tr>
+        <td>Ready</td>
+        <td>The process is available to execute.</td>
+    </tr>
+    <tr>
+        <td>Running</td>
+        <td>The process is currently executing.</td>
+    </tr>
+    <tr>
+        <td>Blocked</td>
+        <td>The process is not currently able to execute.</td>
+    </tr>
+</table>
+
+<p>A process also has a separate suspension state and may be either suspended or not suspended.</p>
+
+<h2>5. Process Queues</h2>
+
+<p>R2 maintains four process queues:</p>
+
+<ul>
+    <li>Ready</li>
+    <li>Blocked</li>
+    <li>Suspended Ready</li>
+    <li>Suspended Blocked</li>
+</ul>
+
+<h3>5.1 Ready Queues</h3>
+
+<p>Ready queues are ordered according to process priority.</p>
+
+<p>Priority values range from:</p>
+
+<pre><code>0 - Highest Priority
+9 - Lowest Priority
+</code></pre>
+
+<p>If two processes have the same priority, the process already in the queue remains ahead of the newly inserted process.</p>
+
+<h3>5.2 Blocked Queues</h3>
+
+<p>Blocked processes are placed at the end of the appropriate blocked queue using FIFO ordering.</p>
+
+<h2>6. R2 Commands</h2>
+
+<p>The following commands are introduced in R2:</p>
+
+<pre><code>create &lt;name&gt; &lt;class&gt; &lt;priority&gt;
+delete &lt;name&gt;
+block &lt;name&gt;
+unblock &lt;name&gt;
+suspend &lt;name&gt;
+resume &lt;name&gt;
+set priority &lt;name&gt; &lt;priority&gt;
+show pcb &lt;name&gt;
+show ready
+show blocked
+show all
+</code></pre>
+
+<h3>6.1 create</h3>
+
+<p>The <code>create</code> command creates a new Process Control Block and inserts it into the appropriate Ready queue.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>create &lt;name&gt; &lt;class&gt; &lt;priority&gt;
+</code></pre>
+
+<p>Parameters:</p>
+
+<ul>
+    <li><code>name</code> — Unique name of the process.</li>
+    <li><code>class</code> — <code>0</code> for User or <code>1</code> for System.</li>
+    <li><code>priority</code> — Priority from <code>0</code> through <code>9</code>.</li>
+</ul>
+
+<p>Process names may contain up to eight characters.</p>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; create test1 0 3
+PCB created successfully.
+</code></pre>
+
+<p>A process cannot be created if another process already has the same name.</p>
+
+<h3>6.2 delete</h3>
+
+<p>The <code>delete</code> command removes a user process from its queue and releases its allocated PCB and stack memory.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>delete &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; delete test1
+PCB deleted successfully.
+</code></pre>
+
+<p>System processes cannot be deleted.</p>
+
+<h3>6.3 block</h3>
+
+<p>The <code>block</code> command changes a user process from the Ready state to the Blocked state.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>block &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; block test1
+PCB blocked successfully.
+</code></pre>
+
+<p>A process that is already blocked cannot be blocked again.</p>
+
+<h3>6.4 unblock</h3>
+
+<p>The <code>unblock</code> command changes a blocked process back to the Ready state.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>unblock &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; unblock test1
+PCB unblocked successfully.
+</code></pre>
+
+<p>The selected process must currently be blocked.</p>
+
+<h3>6.5 suspend</h3>
+
+<p>The <code>suspend</code> command places a user process into a suspended state.</p>
+
+<p>The process remains either Ready or Blocked but is moved into the corresponding suspended queue.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>suspend &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; suspend test1
+PCB suspended successfully.
+</code></pre>
+
+<p>System processes cannot be suspended.</p>
+
+<h3>6.6 resume</h3>
+
+<p>The <code>resume</code> command returns a suspended process to its corresponding non-suspended queue.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>resume &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; resume test1
+PCB resumed successfully.
+</code></pre>
+
+<p>The selected process must currently be suspended.</p>
+
+<h3>6.7 set priority</h3>
+
+<p>The <code>set priority</code> command changes the priority of an existing user process.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>set priority &lt;name&gt; &lt;priority&gt;
+</code></pre>
+
+<p>The priority must be between <code>0</code> and <code>9</code>.</p>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; set priority test1 2
+PCB priority changed successfully.
+</code></pre>
+
+<p>System process priorities cannot be changed using this command.</p>
+
+<h3>6.8 show pcb</h3>
+
+<p>The <code>show pcb</code> command displays information about one Process Control Block.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>show pcb &lt;name&gt;
+</code></pre>
+
+<p>Example:</p>
+
+<pre><code>MPX&gt; show pcb test1
+
+Name: test1
+Class: User
+State: Ready
+Suspended: No
+Priority: 2
+</code></pre>
+
+<p>The output includes:</p>
+
+<ul>
+    <li>Process name</li>
+    <li>Process class</li>
+    <li>Execution state</li>
+    <li>Suspension status</li>
+    <li>Priority</li>
+</ul>
+
+<h3>6.9 show ready</h3>
+
+<p>The <code>show ready</code> command displays all processes in the Ready and Suspended Ready queues.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>show ready
+</code></pre>
+
+<h3>6.10 show blocked</h3>
+
+<p>The <code>show blocked</code> command displays all processes in the Blocked and Suspended Blocked queues.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>show blocked
+</code></pre>
+
+<h3>6.11 show all</h3>
+
+<p>The <code>show all</code> command displays every PCB currently stored in the MPX process queues.</p>
+
+<p><strong>Usage:</strong></p>
+
+<pre><code>show all
+</code></pre>
+
+<h2>7. Complete R2 Command List</h2>
+
+<p>R2 retains all R1 commands and adds the new process-management commands.</p>
+
+<h3>R1 Commands Available in R2</h3>
+
+<pre><code>help [command]
+version
+get time
+set time hh:mm:ss
+get date
+set date mm/dd/yy
+shutdown
+</code></pre>
+
+<h3>Commands Added in R2</h3>
+
+<pre><code>create &lt;name&gt; &lt;class&gt; &lt;priority&gt;
+delete &lt;name&gt;
+block &lt;name&gt;
+unblock &lt;name&gt;
+suspend &lt;name&gt;
+resume &lt;name&gt;
+set priority &lt;name&gt; &lt;priority&gt;
+show pcb &lt;name&gt;
+show ready
+show blocked
+show all
+</code></pre>
+
+<h2>8. R2 Error Messages</h2>
+
+<p>R2 performs validation before making changes to a process.</p>
+
+<p>Common process-management errors include:</p>
+
+<ul>
+    <li>Process not found</li>
+    <li>Duplicate process name</li>
+    <li>Invalid process class</li>
+    <li>Invalid priority</li>
+    <li>Attempting to delete a system process</li>
+    <li>Attempting to block a system process</li>
+    <li>Attempting to suspend a system process</li>
+    <li>Attempting to change a system process priority</li>
+    <li>Attempting to block a process that is already blocked</li>
+    <li>Attempting to unblock a process that is not blocked</li>
+    <li>Attempting to suspend a process that is already suspended</li>
+    <li>Attempting to resume a process that is not suspended</li>
+    <li>PCB memory allocation failure</li>
+</ul>
+
+<p>Example:</p>
+
+<pre><code>Error: process not found.
+</code></pre>
+
+<p>Another example:</p>
+
+<pre><code>Error: priority must be between 0 and 9.
+</code></pre>
+
+<h2>9. Example R2 Session</h2>
+
+<pre><code>Welcome to MPX R2 1.0. Type "help" for a list of commands.
+
+MPX&gt; create test1 0 3
+PCB created successfully.
+
+MPX&gt; create test2 0 1
+PCB created successfully.
+
+MPX&gt; show ready
+
+Name: test2
+Class: User
+State: Ready
+Suspended: No
+Priority: 1
+
+Name: test1
+Class: User
+State: Ready
+Suspended: No
+Priority: 3
+
+MPX&gt; block test1
+PCB blocked successfully.
+
+MPX&gt; show blocked
+
+Name: test1
+Class: User
+State: Blocked
+Suspended: No
+Priority: 3
+
+MPX&gt; unblock test1
+PCB unblocked successfully.
+
+MPX&gt; suspend test2
+PCB suspended successfully.
+
+MPX&gt; resume test2
+PCB resumed successfully.
+
+MPX&gt; set priority test1 2
+PCB priority changed successfully.
+
+MPX&gt; show pcb test1
+
+Name: test1
+Class: User
+State: Ready
+Suspended: No
+Priority: 2
+
+MPX&gt; delete test1
+PCB deleted successfully.
+</code></pre>
+
+<h2>10. Summary</h2>
+
+<p>R1 establishes the MPX command interface, serial interaction, real-time clock operations, help system, version display, and system shutdown functionality.</p>
+
+<p>R2 builds on R1 by adding Process Control Blocks and process-management features. Users can create processes, modify process states, suspend and resume processes, change priorities, and inspect the contents of the MPX process queues.</p>
+
+<p>Together, R1 and R2 provide the foundation for later MPX modules that can introduce process scheduling, dispatching, context switching, and additional operating-system functionality.</p>
