@@ -1,491 +1,279 @@
-<h1>R1 Programmer Manual</h1>
+<h1>MPX Programmer's Manual</h1>
 
 <h2>1. Introduction</h2>
 
-<p>The MPX R1 Programmer Manual documents the internal functions, data structures, and implementation details introduced during Module R1.</p>
+<p>This manual documents the current implementation of the MPX operating system project through Module R2.</p>
 
-<p>R1 provides three primary components:</p>
+<p>The system currently includes:</p>
 
 <ul>
-    <li>Serial communication in <code>kernel/serial.c</code></li>
-    <li>Real-time clock support in <code>kernel/rtc.c</code></li>
-    <li>The command interface in <code>user/command_handler.c</code></li>
+<li>Serial communication and terminal input</li>
+<li>Real-time clock access</li>
+<li>An interactive command handler</li>
+<li>Process Control Blocks (PCBs)</li>
+<li>Process queues</li>
+<li>Process creation and management commands</li>
 </ul>
 
-<p>These components provide the foundation for later MPX modules.</p>
+<p>The main files covered by this manual are:</p>
+
+<ul>
+<li><code>kernel/serial.c</code> — Serial communication</li>
+<li><code>kernel/rtc.c</code> — Real-time clock</li>
+<li><code>kernel/pcb.c</code> — PCB and queue management</li>
+<li><code>user/command_handler.c</code> — MPX command interface</li>
+<li><code>include/mpx/pcb.h</code> — PCB structure and constants</li>
+</ul>
 
 <hr />
 
-<h2>2. Serial I/O — <code>kernel/serial.c</code></h2>
+<h1>2. Serial I/O — <code>kernel/serial.c</code></h1>
 
-<p>The serial module provides UART initialization, serial output, and command-line input.</p>
+<p>The serial module provides UART initialization, output, and line-editing input. MPX uses the serial interface as its main terminal interface.</p>
 
-<h3>2.1 <code>serial_init()</code></h3>
+<h2>2.1 <code>serial_init()</code></h2>
 
 <pre><code>int serial_init(device dev);
 </code></pre>
 
-<p><strong>Purpose:</strong> Initializes a UART serial device and marks the device as initialized.</p>
+<p>Purpose:</p>
 
-<p><strong>Parameters:</strong></p>
+<p>Initializes a UART device and marks it as initialized.</p>
 
-<ul>
-    <li><code>dev</code> — Serial device to initialize. Valid devices are <code>COM1</code> through <code>COM4</code>.</li>
-</ul>
-
-<p><strong>Return Values:</strong></p>
+<p>Parameters:</p>
 
 <ul>
-    <li><code>0</code> — Initialization completed successfully.</li>
-    <li><code>-1</code> — The supplied serial device is invalid.</li>
+<li><code>dev</code> — Serial device (<code>COM1</code>–<code>COM4</code>).</li>
 </ul>
 
-<p>The device must be initialized before it is used by <code>serial_out()</code> or <code>serial_poll()</code>.</p>
+<p>Return:</p>
 
-<h3>2.2 <code>serial_out()</code></h3>
+<ul>
+<li><code>0</code> — Success.</li>
+<li><code>-1</code> — Invalid device.</li>
+</ul>
+
+<p>The device must be initialized before <code>serial_out()</code> or <code>serial_poll()</code> is used.</p>
+
+<h2>2.2 <code>serial_out()</code></h2>
 
 <pre><code>int serial_out(device dev, const char *buffer, size_t len);
 </code></pre>
 
-<p><strong>Purpose:</strong> Writes data from a buffer to a serial device.</p>
+<p>Purpose:</p>
 
-<p><strong>Parameters:</strong></p>
+<p>Writes bytes to an initialized serial device.</p>
 
-<ul>
-    <li><code>dev</code> — Initialized serial device.</li>
-    <li><code>buffer</code> — Address of the data to transmit.</li>
-    <li><code>len</code> — Number of bytes to transmit.</li>
-</ul>
-
-<p><strong>Return Values:</strong></p>
+<p>Parameters:</p>
 
 <ul>
-    <li>The number of bytes written on success.</li>
-    <li><code>-1</code> if the device is invalid or has not been initialized.</li>
+<li><code>dev</code> — Serial device.</li>
+<li><code>buffer</code> — Data to transmit.</li>
+<li><code>len</code> — Number of bytes to transmit.</li>
 </ul>
 
-<p>The function transmits each byte through the UART.</p>
+<p>Return:</p>
 
-<h3>2.3 <code>serial_poll()</code></h3>
+<ul>
+<li>Number of bytes written.</li>
+<li><code>-1</code> — Invalid or uninitialized device.</li>
+</ul>
+
+<p>The function transmits each byte through the UART using <code>outb()</code>.</p>
+
+<h2>2.3 <code>serial_poll()</code></h2>
 
 <pre><code>int serial_poll(device dev, char *buffer, size_t len);
 </code></pre>
 
-<p><strong>Purpose:</strong> Reads a line of user input from a serial device.</p>
+<p>Purpose:</p>
 
-<p><strong>Parameters:</strong></p>
+<p>Reads a command line from a serial device.</p>
 
-<ul>
-    <li><code>dev</code> — Serial device to read from.</li>
-    <li><code>buffer</code> — Buffer in which the received characters are stored.</li>
-    <li><code>len</code> — Total size of the supplied buffer.</li>
-</ul>
-
-<p><strong>Return Values:</strong></p>
+<p>Parameters:</p>
 
 <ul>
-    <li>The number of characters read, excluding the null terminator.</li>
-    <li><code>-1</code> if the buffer is <code>NULL</code> or the length is zero.</li>
+<li><code>dev</code> — Serial device.</li>
+<li><code>buffer</code> — Input buffer.</li>
+<li><code>len</code> — Total size of the buffer.</li>
 </ul>
 
-<p>The function reads until Enter is pressed or the buffer is full.</p>
-
-<p>Supported editing operations include:</p>
+<p>Return:</p>
 
 <ul>
-    <li>Printable characters</li>
-    <li>Backspace</li>
-    <li>Delete</li>
-    <li>Left Arrow</li>
-    <li>Right Arrow</li>
+<li>Number of characters read, excluding the null terminator.</li>
+<li><code>-1</code> — Invalid buffer or buffer size.</li>
 </ul>
 
-<p>The function stores no more than <code>len - 1</code> characters and adds a null terminator to the end of the input.</p>
+<p>The function waits until Enter is pressed or the buffer becomes full.</p>
 
-<h3>2.4 Serial Internal Helpers</h3>
+<p>It supports:</p>
 
-<h4><code>serial_devno()</code></h4>
+<ul>
+<li>Printable characters</li>
+<li>Backspace</li>
+<li>Delete</li>
+<li>Left arrow</li>
+<li>Right arrow</li>
+</ul>
+
+<p>Supported escape sequences include:</p>
+
+<ul>
+<li><code>ESC [ D</code> — Move cursor left.</li>
+<li><code>ESC [ C</code> — Move cursor right.</li>
+<li><code>ESC [ 3 ~</code> — Forward delete.</li>
+</ul>
+
+<p>Up and down arrows are ignored.</p>
+
+<p>The function stores at most <code>len - 1</code> characters and adds a null terminator.</p>
+
+<h2>2.4 Serial Internal Helpers</h2>
+
+<h3><code>serial_devno()</code></h3>
 
 <pre><code>static int serial_devno(device dev);
 </code></pre>
 
-<p>Maps the MPX serial devices <code>COM1</code> through <code>COM4</code> to internal array indexes from <code>0</code> through <code>3</code>.</p>
+<p>Maps <code>COM1</code>–<code>COM4</code> to internal indexes <code>0</code>–<code>3</code>.</p>
 
-<h4><code>serial_read_byte()</code></h4>
+<p>Returns <code>-1</code> for an invalid device.</p>
+
+<h3><code>serial_read_byte()</code></h3>
 
 <pre><code>static unsigned char serial_read_byte(device dev);
 </code></pre>
 
-<p>Waits until a byte is available from the UART and returns the received byte.</p>
+<p>Waits until a byte becomes available from the UART and returns it.</p>
 
-<h4><code>cursor_left()</code></h4>
+<h3><code>cursor_left()</code></h3>
 
 <pre><code>static void cursor_left(device dev, size_t n);
 </code></pre>
 
-<p>Moves the serial terminal cursor to the left by the requested number of character positions.</p>
+<p>Moves the terminal cursor left by sending backspace characters.</p>
 
-<h4><code>redraw()</code></h4>
+<h3><code>redraw()</code></h3>
 
-<pre><code>static void redraw(device dev,
-                   const char *buffer,
-                   size_t pos,
-                   size_t count,
-                   size_t erase);
+<pre><code>static void redraw(device dev, const char *buffer,
+                   size_t pos, size_t count, size_t erase);
 </code></pre>
 
-<p>Redraws the portion of the command line affected by insertion or deletion and returns the cursor to the correct position.</p>
+<p>Redraws the affected portion of the command line after insertion or deletion and restores the cursor to the correct position.</p>
 
 <hr />
 
-<h2>3. Real-Time Clock — <code>kernel/rtc.c</code></h2>
+<h1>3. Real-Time Clock — <code>kernel/rtc.c</code></h1>
 
-<p>The Real-Time Clock module provides access to the CMOS real-time clock.</p>
+<p>The RTC module provides access to the CMOS real-time clock.</p>
 
-<h3>3.1 <code>rtc_get_time()</code></h3>
+<h2>3.1 <code>rtc_get_time()</code></h2>
 
 <pre><code>void rtc_get_time(int *hours, int *minutes, int *seconds);
 </code></pre>
 
-<p><strong>Purpose:</strong> Reads the current time from the CMOS real-time clock.</p>
+<p>Purpose:</p>
 
-<p><strong>Parameters:</strong></p>
+<p>Reads the current time from the RTC.</p>
+
+<p>Parameters:</p>
 
 <ul>
-    <li><code>hours</code> — Receives the hour.</li>
-    <li><code>minutes</code> — Receives the minutes.</li>
-    <li><code>seconds</code> — Receives the seconds.</li>
+<li><code>hours</code> — Receives hours (<code>0</code>–<code>23</code>).</li>
+<li><code>minutes</code> — Receives minutes (<code>0</code>–<code>59</code>).</li>
+<li><code>seconds</code> — Receives seconds (<code>0</code>–<code>59</code>).</li>
 </ul>
 
-<p>The RTC values are converted from Binary-Coded Decimal into normal integer values before they are returned.</p>
+<p>RTC values are converted from BCD to decimal.</p>
 
-<h3>3.2 <code>rtc_set_time()</code></h3>
+<h2>3.2 <code>rtc_set_time()</code></h2>
 
 <pre><code>void rtc_set_time(int hours, int minutes, int seconds);
 </code></pre>
 
-<p><strong>Purpose:</strong> Writes a new time to the CMOS real-time clock.</p>
+<p>Purpose:</p>
 
-<p>The caller is responsible for validating the time before calling this function.</p>
+<p>Writes a new time to the RTC.</p>
 
-<h3>3.3 <code>rtc_get_date()</code></h3>
+<p>The caller performs range validation before calling this function.</p>
+
+<p>The function disables interrupts, pauses RTC updates, writes the new values, and then resumes RTC operation.</p>
+
+<h2>3.3 <code>rtc_get_date()</code></h2>
 
 <pre><code>void rtc_get_date(int *month, int *day, int *year);
 </code></pre>
 
-<p><strong>Purpose:</strong> Reads the current date from the CMOS real-time clock.</p>
+<p>Purpose:</p>
 
-<p>The RTC stores a two-digit year value. The command handler formats this value as a four-digit year for user output.</p>
+<p>Reads the current date from the RTC.</p>
 
-<h3>3.4 <code>rtc_set_date()</code></h3>
+<p>Parameters:</p>
+
+<ul>
+<li><code>month</code> — Month (<code>1</code>–<code>12</code>).</li>
+<li><code>day</code> — Day.</li>
+<li><code>year</code> — Two-digit year.</li>
+</ul>
+
+<p>The RTC values are converted from BCD to decimal.</p>
+
+<h2>3.4 <code>rtc_set_date()</code></h2>
 
 <pre><code>void rtc_set_date(int month, int day, int year);
 </code></pre>
 
-<p><strong>Purpose:</strong> Writes a new date to the CMOS real-time clock.</p>
+<p>Purpose:</p>
 
-<p>The caller is responsible for validating the supplied date before calling this function.</p>
+<p>Writes a new date to the RTC.</p>
 
-<h3>3.5 RTC Internal Helpers</h3>
+<p>The caller validates the date before calling the function.</p>
 
-<h4><code>rtc_read()</code></h4>
+<h2>3.5 RTC Internal Helpers</h2>
+
+<h3><code>rtc_read()</code></h3>
 
 <pre><code>static unsigned char rtc_read(unsigned char reg);
 </code></pre>
 
-<p>Selects and reads a CMOS RTC register.</p>
+<p>Reads a value from an RTC register.</p>
 
-<h4><code>rtc_write()</code></h4>
+<h3><code>rtc_write()</code></h3>
 
 <pre><code>static void rtc_write(unsigned char reg, unsigned char value);
 </code></pre>
 
-<p>Selects an RTC register and writes a value to it.</p>
+<p>Writes a value to an RTC register.</p>
 
-<h4><code>bcd_to_decimal()</code></h4>
+<h3><code>bcd_to_decimal()</code></h3>
 
 <pre><code>static int bcd_to_decimal(unsigned char bcd);
 </code></pre>
 
-<p>Converts a Binary-Coded Decimal value into a normal integer.</p>
+<p>Converts an RTC BCD value to a normal integer.</p>
 
-<h4><code>decimal_to_bcd()</code></h4>
+<h3><code>decimal_to_bcd()</code></h3>
 
 <pre><code>static unsigned char decimal_to_bcd(int value);
 </code></pre>
 
-<p>Converts a normal integer into the Binary-Coded Decimal representation used by the RTC.</p>
+<p>Converts a decimal integer to BCD.</p>
 
-<h4><code>rtc_wait_for_stable()</code></h4>
+<h3><code>rtc_wait_for_stable()</code></h3>
 
 <pre><code>static void rtc_wait_for_stable(void);
 </code></pre>
 
-<p>Waits for the RTC update-in-progress flag to clear before RTC data is accessed.</p>
+<p>Waits until the RTC update-in-progress flag clears.</p>
 
 <hr />
 
-<h2>4. R1 Command Handler — <code>user/command_handler.c</code></h2>
+<h1>4. Process Control Block — <code>include/mpx/pcb.h</code></h1>
 
-<p>The command handler provides the main MPX user interface.</p>
+<p>Each MPX process is represented by a Process Control Block.</p>
 
-<h3>4.1 <code>command_handler()</code></h3>
-
-<pre><code>void command_handler(void);
-</code></pre>
-
-<p><strong>Purpose:</strong> Runs the MPX command loop.</p>
-
-<p>The command handler:</p>
-
-<ol>
-    <li>Displays the MPX welcome message.</li>
-    <li>Displays the <code>MPX&gt;</code> prompt.</li>
-    <li>Reads serial input through <code>sys_req()</code>.</li>
-    <li>Determines which command was entered.</li>
-    <li>Validates command arguments.</li>
-    <li>Calls the appropriate command function.</li>
-    <li>Displays the command result.</li>
-    <li>Returns to the prompt.</li>
-</ol>
-
-<h3>4.2 R1 Command Functions</h3>
-
-<h4><code>cmd_version()</code></h4>
-
-<pre><code>static void cmd_version(void);
-</code></pre>
-
-<p>Displays the MPX version and compiler-provided build date and time.</p>
-
-<h4><code>cmd_get_time()</code></h4>
-
-<pre><code>static void cmd_get_time(void);
-</code></pre>
-
-<p>Calls <code>rtc_get_time()</code> and displays the result as <code>hh:mm:ss</code>.</p>
-
-<h4><code>cmd_set_time()</code></h4>
-
-<pre><code>static void cmd_set_time(const char *args);
-</code></pre>
-
-<p>Parses, validates, and writes a new RTC time.</p>
-
-<h4><code>cmd_get_date()</code></h4>
-
-<pre><code>static void cmd_get_date(void);
-</code></pre>
-
-<p>Calls <code>rtc_get_date()</code> and displays the current date.</p>
-
-<h4><code>cmd_set_date()</code></h4>
-
-<pre><code>static void cmd_set_date(const char *args);
-</code></pre>
-
-<p>Parses and validates a new date before calling <code>rtc_set_date()</code>.</p>
-
-<h4><code>cmd_help()</code></h4>
-
-<pre><code>static void cmd_help(const char *args);
-</code></pre>
-
-<p>Displays the MPX command list or detailed help for a recognized command.</p>
-
-<h4><code>cmd_shutdown()</code></h4>
-
-<pre><code>static int cmd_shutdown(void);
-</code></pre>
-
-<p>Requests confirmation before allowing MPX to shut down.</p>
-
-<p><strong>Return Values:</strong></p>
-
-<ul>
-    <li><code>1</code> — Shutdown confirmed.</li>
-    <li><code>0</code> — Shutdown cancelled.</li>
-</ul>
-
-<h3>4.3 Command Handler Internal Helpers</h3>
-
-<h4><code>print()</code></h4>
-
-<pre><code>static void print(const char *s);
-</code></pre>
-
-<p>Writes a null-terminated string to COM1 using <code>sys_req()</code>.</p>
-
-<h4><code>put_two_digits()</code></h4>
-
-<pre><code>static void put_two_digits(char *buf, int value);
-</code></pre>
-
-<p>Writes a number as two zero-padded ASCII digits.</p>
-
-<h4><code>match()</code></h4>
-
-<pre><code>static const char *match(const char *line, const char *prefix);
-</code></pre>
-
-<p>Determines whether a line begins with a particular command and returns a pointer to the remaining command arguments.</p>
-
-<h4><code>parse_numbers()</code></h4>
-
-<pre><code>static int parse_numbers(const char *s, int *out, int n);
-</code></pre>
-
-<p>Extracts the requested number of non-negative integer values from a string.</p>
-
-<h4><code>is_leap_year()</code></h4>
-
-<pre><code>static int is_leap_year(int full_year);
-</code></pre>
-
-<p>Determines whether a year is a leap year.</p>
-
-<h4><code>days_in_month()</code></h4>
-
-<pre><code>static int days_in_month(int month, int year);
-</code></pre>
-
-<p>Returns the correct number of days in the requested month, including leap-year handling for February.</p>
-
-<hr />
-
-<h2>5. R1 Data Types and Constants</h2>
-
-<h3>5.1 <code>device</code></h3>
-
-<p>The <code>device</code> type represents the available MPX serial devices.</p>
-
-<ul>
-    <li><code>COM1</code></li>
-    <li><code>COM2</code></li>
-    <li><code>COM3</code></li>
-    <li><code>COM4</code></li>
-</ul>
-
-<h3>5.2 UART Registers</h3>
-
-<p>The serial implementation uses UART register offsets including:</p>
-
-<ul>
-    <li><code>RBR</code> — Receive Buffer Register</li>
-    <li><code>THR</code> — Transmitter Holding Register</li>
-    <li><code>IER</code> — Interrupt Enable Register</li>
-    <li><code>IIR</code> — Interrupt Identification Register</li>
-    <li><code>FCR</code> — FIFO Control Register</li>
-    <li><code>LCR</code> — Line Control Register</li>
-    <li><code>MCR</code> — Modem Control Register</li>
-    <li><code>LSR</code> — Line Status Register</li>
-    <li><code>MSR</code> — Modem Status Register</li>
-    <li><code>SCR</code> — Scratch Register</li>
-</ul>
-
-<h3>5.3 RTC Ports</h3>
-
-<p>The RTC module uses the CMOS index and data ports to select and access RTC registers.</p>
-
-<hr />
-
-<h2>6. R1 External MPX Interfaces</h2>
-
-<h3><code>sys_req()</code></h3>
-
-<p>Used by the command handler for serial input and output.</p>
-
-<h3><code>inb()</code></h3>
-
-<p>Reads a byte from an I/O port.</p>
-
-<h3><code>outb()</code></h3>
-
-<p>Writes a byte to an I/O port.</p>
-
-<hr />
-
-<h2>7. R1 Error Handling</h2>
-
-<p>R1 validates serial devices, command arguments, date values, and time values.</p>
-
-<p>The command handler displays appropriate usage and error messages when invalid data is entered.</p>
-
-<p>This marks the end of functionality introduced in Module R1.</p>
-
-<hr />
-
-<h1>R2 Programmer Manual</h1>
-
-<h2>1. Introduction</h2>
-
-<p>MPX R2 extends the R1 operating system by adding Process Control Blocks, process queues, process-management functions, and new command-handler operations.</p>
-
-<p>All R1 components remain available in R2. The R2 implementation builds on the existing serial communication, real-time clock, and command-interface functionality.</p>
-
-<p>The primary additions in R2 are:</p>
-
-<ul>
-    <li>Process Control Block structure</li>
-    <li>PCB memory allocation and deallocation</li>
-    <li>Ready and blocked queues</li>
-    <li>Suspended process queues</li>
-    <li>Priority-based Ready queues</li>
-    <li>PCB insertion and removal</li>
-    <li>PCB lookup</li>
-    <li>Process-management commands</li>
-    <li>PCB display commands</li>
-</ul>
-
-<hr />
-
-<h2>2. PCB Header — <code>include/mpx/pcb.h</code></h2>
-
-<p>The PCB header defines the Process Control Block structure, process states, process classes, queue state constants, stack size, and the public PCB interface.</p>
-
-<h3>2.1 Process Classes</h3>
-
-<pre><code>#define USER_PROCESS 0
-#define SYSTEM_PROCESS 1
-</code></pre>
-
-<p>MPX supports two process classes:</p>
-
-<ul>
-    <li><code>USER_PROCESS</code> — Normal user process.</li>
-    <li><code>SYSTEM_PROCESS</code> — Protected system process.</li>
-</ul>
-
-<h3>2.2 Execution States</h3>
-
-<pre><code>#define READY 0
-#define RUNNING 1
-#define BLOCKED 2
-</code></pre>
-
-<p>These constants identify the execution state of a process.</p>
-
-<h3>2.3 Suspension States</h3>
-
-<pre><code>#define NOT_SUSPENDED 0
-#define SUSPENDED 1
-</code></pre>
-
-<p>Suspension is maintained separately from the execution state.</p>
-
-<h3>2.4 PCB Constants</h3>
-
-<pre><code>#define PCB_NAME_LENGTH 9
-#define PCB_STACK_SIZE 1024
-</code></pre>
-
-<p><code>PCB_NAME_LENGTH</code> includes the null terminator, allowing a maximum process name length of eight characters.</p>
-
-<p>Each PCB receives a 1024-byte stack.</p>
-
-<hr />
-
-<h2>3. PCB Structure</h2>
+<h2>4.1 <code>struct pcb</code></h2>
 
 <pre><code>struct pcb {
     char name[PCB_NAME_LENGTH];
@@ -506,398 +294,731 @@
 };
 </code></pre>
 
-<p>The fields are used as follows:</p>
+<p>Fields:</p>
 
 <ul>
-    <li><code>name</code> — Unique process name.</li>
-    <li><code>class</code> — User or system process.</li>
-    <li><code>priority</code> — Scheduling priority from 0 through 9.</li>
-    <li><code>state</code> — Ready, Running, or Blocked.</li>
-    <li><code>suspended</code> — Indicates whether the process is suspended.</li>
-    <li><code>stack</code> — Pointer to the allocated process stack.</li>
-    <li><code>stack_pointer</code> — Stack pointer associated with the process.</li>
-    <li><code>prev</code> — Pointer to the previous PCB in a queue.</li>
-    <li><code>next</code> — Pointer to the next PCB in a queue.</li>
-    <li><code>queued</code> — Indicates whether the PCB is currently stored in a queue.</li>
+<li><code>name</code> — Process name. The name can contain up to 8 characters.</li>
+<li><code>class</code> — <code>USER_PROCESS</code> or <code>SYSTEM_PROCESS</code>.</li>
+<li><code>priority</code> — Process priority from <code>0</code> to <code>9</code>, where <code>0</code> is the highest priority.</li>
+<li><code>state</code> — <code>READY</code>, <code>RUNNING</code>, or <code>BLOCKED</code>.</li>
+<li><code>suspended</code> — <code>NOT_SUSPENDED</code> or <code>SUSPENDED</code>.</li>
+<li><code>stack</code> — Base address of the process stack.</li>
+<li><code>stack_pointer</code> — Current stack pointer.</li>
+<li><code>prev</code> — Previous PCB in a queue.</li>
+<li><code>next</code> — Next PCB in a queue.</li>
+<li><code>queued</code> — Indicates whether the PCB is currently in a queue.</li>
 </ul>
 
-<hr />
+<h2>4.2 Process Classes</h2>
 
-<h2>4. R2 Process Queues</h2>
-
-<p>The PCB module maintains four separate queues:</p>
-
-<ul>
-    <li>Ready</li>
-    <li>Blocked</li>
-    <li>Suspended Ready</li>
-    <li>Suspended Blocked</li>
-</ul>
-
-<p>Each queue contains a head and tail pointer.</p>
-
-<h3>4.1 Ready Queues</h3>
-
-<p>The Ready and Suspended Ready queues are sorted by process priority.</p>
-
-<p>A smaller priority number indicates a higher priority:</p>
-
-<pre><code>0 = Highest Priority
-9 = Lowest Priority
+<pre><code>USER_PROCESS   = 0
+SYSTEM_PROCESS = 1
 </code></pre>
 
-<p>When two PCBs have the same priority, the newer PCB is placed after existing PCBs of equal priority.</p>
+<p>System processes are protected from several user commands.</p>
 
-<h3>4.2 Blocked Queues</h3>
+<p>The command handler prevents system processes from being:</p>
 
-<p>The Blocked and Suspended Blocked queues use FIFO ordering.</p>
+<ul>
+<li>Deleted</li>
+<li>Blocked</li>
+<li>Suspended</li>
+<li>Assigned a new priority</li>
+</ul>
 
-<p>New blocked PCBs are inserted at the tail of the appropriate queue.</p>
+<h2>4.3 Process States</h2>
+
+<pre><code>READY   = 0
+RUNNING = 1
+BLOCKED = 2
+</code></pre>
+
+<p><code>READY</code> means the process can execute.</p>
+
+<p><code>RUNNING</code> represents a currently executing process and is provided for later modules.</p>
+
+<p><code>BLOCKED</code> means the process is waiting and cannot currently execute.</p>
+
+<h2>4.4 Suspension States</h2>
+
+<pre><code>NOT_SUSPENDED = 0
+SUSPENDED     = 1
+</code></pre>
+
+<p>Suspension is maintained separately from the execution state.</p>
+
+<p>For example, a process can be:</p>
+
+<ul>
+<li>Ready and not suspended</li>
+<li>Ready and suspended</li>
+<li>Blocked and not suspended</li>
+<li>Blocked and suspended</li>
+</ul>
+
+<h2>4.5 PCB Constants</h2>
+
+<pre><code>PCB_NAME_LENGTH = 9
+PCB_STACK_SIZE  = 1024
+</code></pre>
+
+<p><code>PCB_NAME_LENGTH</code> includes the null terminator, allowing an 8-character process name.</p>
+
+<p>Each PCB receives a 1024-byte stack.</p>
 
 <hr />
 
-<h2>5. PCB Public Functions</h2>
+<h1>5. PCB Subsystem — <code>kernel/pcb.c</code></h1>
 
-<h3>5.1 <code>pcb_allocate()</code></h3>
+<p>The PCB subsystem handles PCB allocation, initialization, searching, queue management, and freeing.</p>
+
+<h2>5.1 Process Queues</h2>
+
+<p>MPX currently maintains four doubly linked queues:</p>
+
+<pre><code>static struct pcb *ready_head;
+static struct pcb *ready_tail;
+
+static struct pcb *blocked_head;
+static struct pcb *blocked_tail;
+
+static struct pcb *suspended_ready_head;
+static struct pcb *suspended_ready_tail;
+
+static struct pcb *suspended_blocked_head;
+static struct pcb *suspended_blocked_tail;
+</code></pre>
+
+<p>A PCB's <code>state</code> and <code>suspended</code> fields determine which queue contains it.</p>
+
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Suspended</th>
+<th>Queue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>READY</code></td>
+<td><code>NOT_SUSPENDED</code></td>
+<td>Ready</td>
+</tr>
+<tr>
+<td><code>BLOCKED</code></td>
+<td><code>NOT_SUSPENDED</code></td>
+<td>Blocked</td>
+</tr>
+<tr>
+<td><code>READY</code></td>
+<td><code>SUSPENDED</code></td>
+<td>Suspended Ready</td>
+</tr>
+<tr>
+<td><code>BLOCKED</code></td>
+<td><code>SUSPENDED</code></td>
+<td>Suspended Blocked</td>
+</tr>
+</tbody>
+</table>
+
+<p>Ready queues are priority ordered.</p>
+
+<p>Lower numerical priorities appear first:</p>
+
+<pre><code>Priority 0
+Priority 1
+Priority 2
+...
+Priority 9
+</code></pre>
+
+<p>PCBs with equal priorities remain in FIFO order.</p>
+
+<p>Blocked queues use FIFO ordering.</p>
+
+<p>Whenever <code>state</code>, <code>suspended</code>, or <code>priority</code> changes, the PCB must first be removed from its current queue and then reinserted into the correct position.</p>
+
+<h2>5.2 <code>pcb_allocate()</code></h2>
 
 <pre><code>struct pcb *pcb_allocate(void);
 </code></pre>
 
-<p><strong>Purpose:</strong> Allocates and initializes a PCB and its process stack.</p>
+<p>Purpose:</p>
 
-<p>The function performs the following operations:</p>
+<p>Allocates memory for a PCB and its stack.</p>
+
+<p>The function:</p>
 
 <ol>
-    <li>Allocates memory for the PCB.</li>
-    <li>Clears the PCB structure.</li>
-    <li>Allocates a 1024-byte stack.</li>
-    <li>Clears the stack memory.</li>
-    <li>Initializes the stack pointer.</li>
-    <li>Initializes default PCB values.</li>
+<li>Allocates the PCB with <code>sys_alloc_mem()</code>.</li>
+<li>Initializes the PCB memory.</li>
+<li>Allocates a <code>PCB_STACK_SIZE</code> stack.</li>
+<li>Initializes the stack.</li>
+<li>Sets the initial stack pointer.</li>
+<li>Initializes the PCB's default values.</li>
 </ol>
 
 <p>Default values include:</p>
 
-<pre><code>class = USER_PROCESS
-priority = 0
-state = READY
+<pre><code>class     = USER_PROCESS
+priority  = 0
+state     = READY
 suspended = NOT_SUSPENDED
-queued = 0
+queued    = 0
 </code></pre>
 
-<p><strong>Return:</strong></p>
+<p>Return:</p>
 
 <ul>
-    <li>A pointer to the newly allocated PCB on success.</li>
-    <li><code>NULL</code> if memory allocation fails.</li>
+<li>Pointer to the new PCB.</li>
+<li><code>NULL</code> if allocation fails.</li>
 </ul>
 
-<h3>5.2 <code>pcb_free()</code></h3>
+<p>The PCB is not automatically inserted into a queue.</p>
+
+<h2>5.3 <code>pcb_free()</code></h2>
 
 <pre><code>int pcb_free(struct pcb *p);
 </code></pre>
 
-<p><strong>Purpose:</strong> Releases a PCB and its allocated stack.</p>
+<p>Purpose:</p>
 
-<p>The function refuses to free a PCB that is still marked as queued.</p>
+<p>Attempts to free a PCB and its stack.</p>
 
-<p><strong>Return:</strong></p>
+<p>The PCB cannot still be in a queue when this function is called.</p>
 
-<ul>
-    <li><code>0</code> on successful memory release.</li>
-    <li><code>-1</code> if the PCB pointer is invalid or the PCB is still queued.</li>
-    <li>A memory-manager error code if memory release fails.</li>
-</ul>
+<p><code>pcb_free()</code> uses <code>sys_free_mem()</code> for the stack and PCB memory.</p>
 
-<h3>5.3 <code>pcb_setup()</code></h3>
+<p>At the current stage of MPX, a complete heap-management free implementation is not available. <code>sys_free_mem()</code> will not perform actual memory reclamation until the later heap-management module installs a free function using <code>sys_set_heap_functions()</code>.</p>
+
+<p>Because of this, PCB deletion currently removes the PCB from MPX's queues, but its allocated memory cannot yet be reclaimed.</p>
+
+<h2>5.4 <code>pcb_setup()</code></h2>
 
 <pre><code>struct pcb *pcb_setup(const char *name, int class, int priority);
 </code></pre>
 
-<p><strong>Purpose:</strong> Creates and initializes a validated PCB.</p>
+<p>Purpose:</p>
 
-<p>The function checks:</p>
+<p>Creates and initializes a PCB.</p>
+
+<p>Validation includes:</p>
 
 <ul>
-    <li>The name is not null or empty.</li>
-    <li>The name fits inside <code>PCB_NAME_LENGTH</code>.</li>
-    <li>The class is valid.</li>
-    <li>The priority is between 0 and 9.</li>
-    <li>The process name is unique.</li>
+<li>Name cannot be empty.</li>
+<li>Name must fit inside <code>PCB_NAME_LENGTH</code>.</li>
+<li>Class must be valid.</li>
+<li>Priority must be between <code>0</code> and <code>9</code>.</li>
+<li>Process name must not already exist.</li>
 </ul>
 
-<p>If validation succeeds, the function calls <code>pcb_allocate()</code>, copies the process name, and assigns the requested class and priority.</p>
+<p>The function calls <code>pcb_allocate()</code>, copies the process name, and initializes the requested class and priority.</p>
 
-<h3>5.4 <code>pcb_find()</code></h3>
+<p>The returned PCB is not automatically inserted into a queue.</p>
+
+<h2>5.5 <code>pcb_find()</code></h2>
 
 <pre><code>struct pcb *pcb_find(const char *name);
 </code></pre>
 
-<p><strong>Purpose:</strong> Searches all four PCB queues for a process with the specified name.</p>
+<p>Purpose:</p>
 
-<p>The search order is:</p>
+<p>Searches all process queues for a PCB with the requested name.</p>
+
+<p>The queues are searched in this order:</p>
 
 <ol>
-    <li>Ready</li>
-    <li>Blocked</li>
-    <li>Suspended Ready</li>
-    <li>Suspended Blocked</li>
+<li>Ready</li>
+<li>Blocked</li>
+<li>Suspended Ready</li>
+<li>Suspended Blocked</li>
 </ol>
 
-<p><strong>Return:</strong></p>
+<p>Return:</p>
 
 <ul>
-    <li>Pointer to the matching PCB.</li>
-    <li><code>NULL</code> if the process is not found.</li>
+<li>Pointer to the matching PCB.</li>
+<li><code>NULL</code> if the PCB cannot be found.</li>
 </ul>
 
-<h3>5.5 <code>pcb_insert()</code></h3>
+<p>Process names are compared exactly and are case-sensitive.</p>
 
-<pre><code>void pcb_insert(struct pcb *p);
+<h2>5.6 <code>pcb_insert()</code></h2>
+
+<pre><code>void pcb_insert(struct pcb *pcb);
 </code></pre>
 
-<p><strong>Purpose:</strong> Inserts a PCB into the correct queue based on its execution and suspension state.</p>
+<p>Purpose:</p>
 
-<p>If the PCB is already queued, the function returns without inserting it again.</p>
+<p>Inserts a PCB into the correct queue.</p>
 
-<p>Ready PCBs are inserted using priority ordering.</p>
+<p>The PCB's <code>state</code> and <code>suspended</code> values determine the queue.</p>
+
+<p>Ready PCBs are inserted according to priority.</p>
 
 <p>Blocked PCBs are inserted using FIFO ordering.</p>
 
-<p>After insertion:</p>
+<p>The function prevents a PCB from being inserted again when <code>queued</code> is already set.</p>
+
+<p>After successful insertion:</p>
 
 <pre><code>queued = 1
 </code></pre>
 
-<h3>5.6 <code>pcb_remove()</code></h3>
+<h2>5.7 <code>pcb_remove()</code></h2>
 
-<pre><code>int pcb_remove(struct pcb *p);
+<pre><code>int pcb_remove(struct pcb *pcb);
 </code></pre>
 
-<p><strong>Purpose:</strong> Removes a PCB from its current queue.</p>
+<p>Purpose:</p>
 
-<p>The function locates the PCB and updates the surrounding linked-list pointers.</p>
+<p>Removes a PCB from its current queue.</p>
 
-<p>It also updates the queue head or tail if the removed PCB is located at either end of the queue.</p>
+<p>Return:</p>
+
+<ul>
+<li><code>0</code> — Success.</li>
+<li><code>-1</code> — Failure.</li>
+</ul>
+
+<p>The function updates the neighboring <code>prev</code> and <code>next</code> pointers as well as the queue's head and tail when necessary.</p>
 
 <p>After removal:</p>
 
-<pre><code>p->next = NULL;
-p->prev = NULL;
-p->queued = 0;
+<pre><code>prev   = NULL
+next   = NULL
+queued = 0
 </code></pre>
 
-<p><strong>Return:</strong></p>
+<p>Removing a PCB does not free its memory.</p>
 
-<ul>
-    <li><code>0</code> if the PCB is successfully removed.</li>
-    <li><code>-1</code> if the operation cannot be completed.</li>
-</ul>
-
-<hr />
-
-<h2>6. Queue Accessor Functions</h2>
-
-<p>The PCB module provides functions that return the head of each process queue.</p>
-
-<h3><code>pcb_ready_head()</code></h3>
+<h2>5.8 Queue Access Functions</h2>
 
 <pre><code>struct pcb *pcb_ready_head(void);
+struct pcb *pcb_blocked_head(void);
+struct pcb *pcb_suspended_ready_head(void);
+struct pcb *pcb_suspended_blocked_head(void);
 </code></pre>
 
-<p>Returns the first PCB in the Ready queue.</p>
+<p>These functions return the first PCB in their respective queues.</p>
 
-<h3><code>pcb_blocked_head()</code></h3>
+<p>The command handler uses these functions to display process information without directly modifying the queue structures.</p>
 
-<pre><code>struct pcb *pcb_blocked_head(void);
-</code></pre>
+<h2>5.9 PCB Internal Helpers</h2>
 
-<p>Returns the first PCB in the Blocked queue.</p>
-
-<h3><code>pcb_suspended_ready_head()</code></h3>
-
-<pre><code>struct pcb *pcb_suspended_ready_head(void);
-</code></pre>
-
-<p>Returns the first PCB in the Suspended Ready queue.</p>
-
-<h3><code>pcb_suspended_blocked_head()</code></h3>
-
-<pre><code>struct pcb *pcb_suspended_blocked_head(void);
-</code></pre>
-
-<p>Returns the first PCB in the Suspended Blocked queue.</p>
-
-<hr />
-
-<h2>7. PCB Internal Helper Functions</h2>
-
-<h3>7.1 <code>copy_name()</code></h3>
+<h3><code>copy_name()</code></h3>
 
 <pre><code>static void copy_name(char *destination, const char *source);
 </code></pre>
 
-<p>Copies a process name into a PCB and guarantees null termination.</p>
+<p>Copies a process name while ensuring null termination.</p>
 
-<h3>7.2 <code>get_head()</code></h3>
+<h3><code>get_head()</code></h3>
 
 <pre><code>static struct pcb **get_head(struct pcb *p);
 </code></pre>
 
-<p>Returns a pointer to the correct queue head based on the PCB's execution and suspension states.</p>
+<p>Returns the appropriate queue head based on the PCB's state and suspension status.</p>
 
-<h3>7.3 <code>get_tail()</code></h3>
+<h3><code>get_tail()</code></h3>
 
 <pre><code>static struct pcb **get_tail(struct pcb *p);
 </code></pre>
 
-<p>Returns a pointer to the correct queue tail.</p>
+<p>Returns the appropriate queue tail.</p>
 
-<h3>7.4 <code>insert_ready_queue()</code></h3>
+<h3><code>insert_ready_queue()</code></h3>
 
-<pre><code>static void insert_ready_queue(struct pcb *p,
-                               struct pcb **head,
-                               struct pcb **tail);
-</code></pre>
+<p>Inserts a PCB into a ready queue according to priority.</p>
 
-<p>Inserts a PCB into a priority-ordered Ready queue.</p>
+<p>PCBs with equal priority maintain FIFO ordering.</p>
 
-<p>Equal-priority PCBs maintain FIFO ordering.</p>
+<h3><code>insert_blocked_queue()</code></h3>
 
-<h3>7.5 <code>insert_blocked_queue()</code></h3>
-
-<pre><code>static void insert_blocked_queue(struct pcb *p,
-                                 struct pcb **head,
-                                 struct pcb **tail);
-</code></pre>
-
-<p>Appends a PCB to the end of a blocked queue.</p>
+<p>Inserts a PCB at the tail of a blocked queue.</p>
 
 <hr />
 
-<h2>8. R2 Command Handler Extensions</h2>
+<h1>6. Command Handler — <code>user/command_handler.c</code></h1>
 
-<p>The existing R1 command handler is extended in R2 to support process-management operations.</p>
+<p>The command handler provides the main user interface for MPX.</p>
 
-<h3>8.1 <code>cmd_create()</code></h3>
+<h2>6.1 <code>command_handler()</code></h2>
+
+<pre><code>void command_handler(void);
+</code></pre>
+
+<p>The function:</p>
+
+<ol>
+<li>Displays the MPX welcome message.</li>
+<li>Displays the <code>MPX&gt;</code> prompt.</li>
+<li>Reads input from COM1 using <code>sys_req()</code>.</li>
+<li>Determines which command was entered.</li>
+<li>Calls the appropriate command function.</li>
+<li>Repeats until shutdown is confirmed.</li>
+</ol>
+
+<p>The currently supported commands are:</p>
+
+<pre><code>help
+version
+
+create
+delete
+block
+unblock
+suspend
+resume
+set priority
+show pcb
+show ready
+show blocked
+show all
+
+get time
+set time
+get date
+set date
+
+shutdown
+</code></pre>
+
+<hr />
+
+<h1>7. Process Management Commands</h1>
+
+<h2>7.1 <code>cmd_create()</code></h2>
 
 <pre><code>static void cmd_create(const char *args);
 </code></pre>
 
-<p>Parses a process name, class, and priority.</p>
+<p>Command:</p>
 
-<p>The function validates the arguments, verifies the process name is unique, creates the PCB with <code>pcb_setup()</code>, and inserts it using <code>pcb_insert()</code>.</p>
+<pre><code>create &lt;name&gt; &lt;class&gt; &lt;priority&gt;
+</code></pre>
 
-<h3>8.2 <code>cmd_delete()</code></h3>
+<p>Creates a new PCB.</p>
+
+<p>Class values:</p>
+
+<pre><code>0 = User
+1 = System
+</code></pre>
+
+<p>Priority must be between <code>0</code> and <code>9</code>.</p>
+
+<p>The command validates the arguments, prevents duplicate names, calls <code>pcb_setup()</code>, and inserts the new PCB into the appropriate queue.</p>
+
+<h2>7.2 <code>cmd_delete()</code></h2>
 
 <pre><code>static void cmd_delete(const char *args);
 </code></pre>
 
-<p>Finds a user PCB, removes it from its queue, and releases its PCB and stack memory.</p>
+<p>Command:</p>
 
-<p>System processes cannot be deleted.</p>
+<pre><code>delete &lt;name&gt;
+</code></pre>
 
-<h3>8.3 <code>cmd_block()</code></h3>
+<p>Deletes a user process from MPX.</p>
+
+<p>The command:</p>
+
+<ol>
+<li>Finds the PCB.</li>
+<li>Rejects system processes.</li>
+<li>Removes the PCB from its queue.</li>
+<li>Attempts to free its memory.</li>
+</ol>
+
+<p>Memory reclamation is dependent on the heap-management functionality implemented in a later module.</p>
+
+<h2>7.3 <code>cmd_block()</code></h2>
 
 <pre><code>static void cmd_block(const char *args);
 </code></pre>
 
-<p>Moves a user process into the Blocked state.</p>
+<p>Command:</p>
 
-<p>The PCB is removed from its current queue, its state is changed to <code>BLOCKED</code>, and it is inserted into the appropriate blocked queue.</p>
+<pre><code>block &lt;name&gt;
+</code></pre>
 
-<h3>8.4 <code>cmd_unblock()</code></h3>
+<p>Moves a user PCB into the blocked state.</p>
+
+<p>The command rejects:</p>
+
+<ul>
+<li>Unknown processes</li>
+<li>System processes</li>
+<li>Processes already blocked</li>
+</ul>
+
+<p>The PCB is removed from its current queue before its state changes and then reinserted into the correct blocked queue.</p>
+
+<h2>7.4 <code>cmd_unblock()</code></h2>
 
 <pre><code>static void cmd_unblock(const char *args);
 </code></pre>
 
-<p>Moves a blocked PCB back to the Ready state.</p>
+<p>Command:</p>
 
-<h3>8.5 <code>cmd_suspend()</code></h3>
+<pre><code>unblock &lt;name&gt;
+</code></pre>
+
+<p>Changes a blocked PCB to <code>READY</code>.</p>
+
+<p>Its suspension status does not change.</p>
+
+<h2>7.5 <code>cmd_suspend()</code></h2>
 
 <pre><code>static void cmd_suspend(const char *args);
 </code></pre>
 
-<p>Changes a user PCB's suspension state to <code>SUSPENDED</code> and reinserts it into the appropriate suspended queue.</p>
+<p>Command:</p>
 
-<p>System processes cannot be suspended.</p>
+<pre><code>suspend &lt;name&gt;
+</code></pre>
 
-<h3>8.6 <code>cmd_resume()</code></h3>
+<p>Suspends a user PCB.</p>
+
+<p>Its execution state remains unchanged.</p>
+
+<p>For example:</p>
+
+<pre><code>READY -&gt; SUSPENDED READY
+BLOCKED -&gt; SUSPENDED BLOCKED
+</code></pre>
+
+<h2>7.6 <code>cmd_resume()</code></h2>
 
 <pre><code>static void cmd_resume(const char *args);
 </code></pre>
 
-<p>Changes a PCB from <code>SUSPENDED</code> to <code>NOT_SUSPENDED</code> and returns it to the appropriate normal queue.</p>
+<p>Command:</p>
 
-<h3>8.7 <code>cmd_set_priority()</code></h3>
+<pre><code>resume &lt;name&gt;
+</code></pre>
+
+<p>Resumes a suspended PCB.</p>
+
+<p>Its execution state remains unchanged.</p>
+
+<h2>7.7 <code>cmd_set_priority()</code></h2>
 
 <pre><code>static void cmd_set_priority(const char *args);
 </code></pre>
 
-<p>Changes the priority of a user process.</p>
+<p>Command:</p>
 
-<p>The PCB is removed from its current queue before the priority is changed and reinserted afterward so that queue ordering remains correct.</p>
+<pre><code>set priority &lt;name&gt; &lt;priority&gt;
+</code></pre>
 
-<h3>8.8 <code>cmd_show_pcb()</code></h3>
+<p>Changes the priority of a user PCB.</p>
+
+<p>Priority must be between <code>0</code> and <code>9</code>.</p>
+
+<p>Because ready queues are priority ordered, the PCB is removed before its priority changes and reinserted afterward.</p>
+
+<p>System-process priorities cannot be changed through this command.</p>
+
+<h2>7.8 <code>cmd_show_pcb()</code></h2>
 
 <pre><code>static void cmd_show_pcb(const char *args);
 </code></pre>
 
-<p>Finds a process by name and displays its PCB information.</p>
+<p>Command:</p>
 
-<h3>8.9 <code>cmd_show_ready()</code></h3>
+<pre><code>show pcb &lt;name&gt;
+</code></pre>
+
+<p>Displays one PCB.</p>
+
+<p>Example output:</p>
+
+<pre><code>Name: test1
+Class: User
+State: Ready
+Suspended: No
+Priority: 2
+</code></pre>
+
+<h2>7.9 <code>cmd_show_ready()</code></h2>
 
 <pre><code>static void cmd_show_ready(void);
 </code></pre>
 
-<p>Displays the contents of the Ready and Suspended Ready queues.</p>
+<p>Command:</p>
 
-<h3>8.10 <code>cmd_show_blocked()</code></h3>
+<pre><code>show ready
+</code></pre>
+
+<p>Displays PCBs in both the ready and suspended-ready queues.</p>
+
+<h2>7.10 <code>cmd_show_blocked()</code></h2>
 
 <pre><code>static void cmd_show_blocked(void);
 </code></pre>
 
-<p>Displays the contents of the Blocked and Suspended Blocked queues.</p>
+<p>Command:</p>
 
-<h3>8.11 <code>cmd_show_all()</code></h3>
+<pre><code>show blocked
+</code></pre>
+
+<p>Displays PCBs in both the blocked and suspended-blocked queues.</p>
+
+<h2>7.11 <code>cmd_show_all()</code></h2>
 
 <pre><code>static void cmd_show_all(void);
 </code></pre>
 
-<p>Displays all PCBs in all four queues.</p>
+<p>Command:</p>
+
+<pre><code>show all
+</code></pre>
+
+<p>Displays all currently queued PCBs.</p>
 
 <hr />
 
-<h2>9. R2 Command Handler Helper Functions</h2>
+<h1>8. System Commands</h1>
 
-<h3>9.1 <code>print_int()</code></h3>
+<h2>8.1 <code>cmd_version()</code></h2>
+
+<pre><code>static void cmd_version(void);
+</code></pre>
+
+<p>Displays the current MPX version and compiler-generated build date and time.</p>
+
+<h2>8.2 <code>cmd_get_time()</code></h2>
+
+<pre><code>static void cmd_get_time(void);
+</code></pre>
+
+<p>Reads the RTC and displays the current time.</p>
+
+<h2>8.3 <code>cmd_set_time()</code></h2>
+
+<pre><code>static void cmd_set_time(const char *args);
+</code></pre>
+
+<p>Command:</p>
+
+<pre><code>set time hh:mm:ss
+</code></pre>
+
+<p>Validates the supplied time and passes it to <code>rtc_set_time()</code>.</p>
+
+<h2>8.4 <code>cmd_get_date()</code></h2>
+
+<pre><code>static void cmd_get_date(void);
+</code></pre>
+
+<p>Reads and displays the current RTC date.</p>
+
+<h2>8.5 <code>cmd_set_date()</code></h2>
+
+<pre><code>static void cmd_set_date(const char *args);
+</code></pre>
+
+<p>Command:</p>
+
+<pre><code>set date mm/dd/yy
+</code></pre>
+
+<p>Validates the date before passing it to <code>rtc_set_date()</code>.</p>
+
+<h2>8.6 <code>cmd_help()</code></h2>
+
+<pre><code>static void cmd_help(const char *args);
+</code></pre>
+
+<p>Commands:</p>
+
+<pre><code>help
+help &lt;command&gt;
+</code></pre>
+
+<p><code>help</code> displays all available MPX commands.</p>
+
+<p><code>help &lt;command&gt;</code> displays detailed usage information for a specific command.</p>
+
+<h2>8.7 <code>cmd_shutdown()</code></h2>
+
+<pre><code>static int cmd_shutdown(void);
+</code></pre>
+
+<p>Requests confirmation before shutting down MPX.</p>
+
+<p>Return:</p>
+
+<ul>
+<li><code>1</code> — Shutdown confirmed.</li>
+<li><code>0</code> — Shutdown cancelled.</li>
+</ul>
+
+<hr />
+
+<h1>9. Command Handler Internal Helpers</h1>
+
+<h2><code>print()</code></h2>
+
+<pre><code>static void print(const char *s);
+</code></pre>
+
+<p>Writes a null-terminated string to COM1 using <code>sys_req()</code>.</p>
+
+<h2><code>print_int()</code></h2>
 
 <pre><code>static void print_int(int value);
 </code></pre>
 
-<p>Converts and displays an integer value using serial output.</p>
+<p>Converts an integer to decimal output.</p>
 
-<h3>9.2 <code>class_name()</code></h3>
+<p>Used when displaying PCB priorities.</p>
+
+<h2><code>put_two_digits()</code></h2>
+
+<pre><code>static void put_two_digits(char *buf, int value);
+</code></pre>
+
+<p>Converts a value into two zero-padded ASCII digits.</p>
+
+<h2><code>match()</code></h2>
+
+<pre><code>static const char *match(const char *line, const char *prefix);
+</code></pre>
+
+<p>Checks whether a command line begins with a specified command and returns the remaining arguments.</p>
+
+<h2><code>parse_numbers()</code></h2>
+
+<pre><code>static int parse_numbers(const char *s, int *out, int n);
+</code></pre>
+
+<p>Extracts the requested number of non-negative integers from a string.</p>
+
+<h2><code>parse_one_number()</code></h2>
+
+<pre><code>static int parse_one_number(const char *s, int *value);
+</code></pre>
+
+<p>Parses exactly one non-negative integer.</p>
+
+<h2><code>class_name()</code></h2>
 
 <pre><code>static const char *class_name(int class);
 </code></pre>
 
-<p>Converts a PCB class value into a readable string.</p>
+<p>Returns the printable process class.</p>
 
-<p>Possible output includes:</p>
-
-<pre><code>User
-System
-</code></pre>
-
-<h3>9.3 <code>state_name()</code></h3>
+<h2><code>state_name()</code></h2>
 
 <pre><code>static const char *state_name(int state);
 </code></pre>
 
-<p>Converts a process state value into a readable string.</p>
-
-<p>Possible values include:</p>
+<p>Returns:</p>
 
 <pre><code>Ready
 Running
@@ -905,225 +1026,171 @@ Blocked
 Unknown
 </code></pre>
 
-<h3>9.4 <code>show_pcb()</code></h3>
+<p>depending on the supplied state.</p>
+
+<h2><code>show_pcb()</code></h2>
 
 <pre><code>static void show_pcb(struct pcb *p);
 </code></pre>
 
-<p>Displays information about a PCB.</p>
+<p>Displays the name, class, state, suspension status, and priority of a PCB.</p>
 
-<p>The function outputs:</p>
+<h2><code>is_leap_year()</code></h2>
 
-<ul>
-    <li>Name</li>
-    <li>Class</li>
-    <li>State</li>
-    <li>Suspension status</li>
-    <li>Priority</li>
-</ul>
-
-<h3>9.5 <code>parse_one_number()</code></h3>
-
-<pre><code>static int parse_one_number(const char *s, int *value);
+<pre><code>static int is_leap_year(int full_year);
 </code></pre>
 
-<p>Parses a single integer from a command argument string.</p>
+<p>Determines whether a year is a leap year.</p>
 
-<p>The helper is used by R2 commands such as <code>set priority</code>.</p>
+<h2><code>days_in_month()</code></h2>
+
+<pre><code>static int days_in_month(int month, int year);
+</code></pre>
+
+<p>Returns the number of days in the requested month and handles leap years for February.</p>
 
 <hr />
 
-<h2>10. R2 Process State Changes</h2>
+<h1>10. Important Data Types and Hardware Constants</h1>
 
-<p>When a process changes state, MPX removes the PCB from its current queue before changing its state information.</p>
+<h2>10.1 <code>device</code></h2>
 
-<p>The PCB is then reinserted into the correct queue.</p>
+<p>Defined in:</p>
 
-<p>For example, blocking a process follows this sequence:</p>
+<pre><code>include/mpx/device.h
+</code></pre>
 
-<pre><code>Ready Queue
-    |
-    v
-pcb_remove()
-    |
-    v
-state = BLOCKED
-    |
-    v
+<p>The available serial devices are:</p>
+
+<pre><code>COM1 = 0x3F8
+COM2 = 0x2F8
+COM3 = 0x3E8
+COM4 = 0x2E8
+</code></pre>
+
+<h2>10.2 UART Registers</h2>
+
+<p>The UART register enumeration in <code>kernel/serial.c</code> includes:</p>
+
+<ul>
+<li><code>RBR</code> — Receive Buffer Register</li>
+<li><code>THR</code> — Transmitter Holding Register</li>
+<li><code>IER</code> — Interrupt Enable Register</li>
+<li><code>IIR</code> — Interrupt Identification Register</li>
+<li><code>FCR</code> — FIFO Control Register</li>
+<li><code>LCR</code> — Line Control Register</li>
+<li><code>MCR</code> — Modem Control Register</li>
+<li><code>LSR</code> — Line Status Register</li>
+<li><code>MSR</code> — Modem Status Register</li>
+<li><code>SCR</code> — Scratch Register</li>
+</ul>
+
+<p>Some registers share offsets because their purpose depends on whether the UART is being read, written, or configured.</p>
+
+<h2>10.3 RTC Ports</h2>
+
+<pre><code>RTC_INDEX = 0x70
+RTC_DATA  = 0x71
+</code></pre>
+
+<p>These ports are used to select and access CMOS RTC registers.</p>
+
+<hr />
+
+<h1>11. External MPX Interfaces</h1>
+
+<p>Several existing MPX interfaces are used by the current implementation.</p>
+
+<h2><code>sys_req()</code></h2>
+
+<p>Used by the command handler for terminal input and output through COM1.</p>
+
+<h2><code>sys_alloc_mem()</code></h2>
+
+<pre><code>void *sys_alloc_mem(size_t size);
+</code></pre>
+
+<p>Allocates dynamic memory.</p>
+
+<p>The PCB subsystem uses it to allocate:</p>
+
+<ul>
+<li>PCB structures</li>
+<li>Process stacks</li>
+</ul>
+
+<p>Until the later heap module is implemented, allocation falls back to the kernel's primitive <code>kmalloc()</code> implementation.</p>
+
+<h2><code>sys_free_mem()</code></h2>
+
+<pre><code>int sys_free_mem(void *ptr);
+</code></pre>
+
+<p>Provides the interface for freeing dynamically allocated memory.</p>
+
+<p>Actual memory reclamation depends on a free function being installed through:</p>
+
+<pre><code>sys_set_heap_functions()
+</code></pre>
+
+<p>That heap-management functionality is implemented in a later MPX module.</p>
+
+<h2><code>inb()</code></h2>
+
+<p>Reads a byte from an I/O port.</p>
+
+<h2><code>outb()</code></h2>
+
+<p>Writes a byte to an I/O port.</p>
+
+<h2>String Functions</h2>
+
+<p>The implementation also uses MPX string functions such as:</p>
+
+<pre><code>memset()
+strlen()
+strcmp()
+</code></pre>
+
+<p>These are used for PCB initialization, process-name validation, and name comparisons.</p>
+
+<hr />
+
+<h1>12. Error Handling</h1>
+
+<p>The MPX implementation performs validation at both the command and PCB levels.</p>
+
+<p>Serial functions return error values when invalid devices or buffers are supplied.</p>
+
+<p>RTC commands validate time and date values before writing to the hardware.</p>
+
+<p>PCB creation validates:</p>
+
+<ul>
+<li>Process name</li>
+<li>Process class</li>
+<li>Priority</li>
+<li>Duplicate names</li>
+<li>Memory allocation</li>
+</ul>
+
+<p>Process-management commands verify that the requested PCB exists and that the requested operation is valid.</p>
+
+<p>System processes are protected from operations that should only apply to user processes.</p>
+
+<p>The PCB <code>queued</code> field prevents a PCB from being inserted into a queue more than once and prevents <code>pcb_free()</code> from attempting to free a PCB that is still queued.</p>
+
+<p>Commands that change a PCB's state, suspension status, or priority follow this sequence:</p>
+
+<pre><code>pcb_remove()
+      ↓
+modify PCB
+      ↓
 pcb_insert()
-    |
-    v
-Blocked Queue
 </code></pre>
 
-<p>Suspending a process follows a similar sequence:</p>
+<p>This ensures that the PCB is always placed into the queue corresponding to its current attributes.</p>
 
-<pre><code>Normal Queue
-    |
-    v
-pcb_remove()
-    |
-    v
-suspended = SUSPENDED
-    |
-    v
-pcb_insert()
-    |
-    v
-Suspended Queue
-</code></pre>
+<p>At the current R2 stage, PCB memory cannot yet be fully reclaimed because the custom heap free implementation is part of a later module. Process deletion therefore removes the process from MPX's queues, while full dynamic-memory reclamation will become available when heap management is implemented.</p>
 
-<p>This approach keeps PCB queue placement consistent with the values stored in the PCB.</p>
-
-<hr />
-
-<h2>11. R2 Memory Management</h2>
-
-<p>Each PCB uses two memory allocations:</p>
-
-<ol>
-    <li>Memory for the PCB structure.</li>
-    <li>Memory for the 1024-byte process stack.</li>
-</ol>
-
-<p>The PCB is allocated using:</p>
-
-<pre><code>sys_alloc_mem(sizeof(struct pcb))
-</code></pre>
-
-<p>The stack is allocated using:</p>
-
-<pre><code>sys_alloc_mem(PCB_STACK_SIZE)
-</code></pre>
-
-<p>If stack allocation fails, the previously allocated PCB memory is released before <code>pcb_allocate()</code> returns.</p>
-
-<p>When a PCB is deleted, its stack memory is released first, followed by the PCB itself.</p>
-
-<hr />
-
-<h2>12. R2 Queue Design</h2>
-
-<p>The R2 PCB queues are implemented as doubly linked lists.</p>
-
-<p>Each PCB contains:</p>
-
-<pre><code>struct pcb *prev;
-struct pcb *next;
-</code></pre>
-
-<p>This allows PCBs to be removed from the beginning, middle, or end of a queue.</p>
-
-<p>Queue placement is determined using both the <code>state</code> and <code>suspended</code> fields.</p>
-
-<table>
-    <tr>
-        <th>State</th>
-        <th>Suspended</th>
-        <th>Queue</th>
-    </tr>
-    <tr>
-        <td>READY</td>
-        <td>NOT_SUSPENDED</td>
-        <td>Ready</td>
-    </tr>
-    <tr>
-        <td>READY</td>
-        <td>SUSPENDED</td>
-        <td>Suspended Ready</td>
-    </tr>
-    <tr>
-        <td>BLOCKED</td>
-        <td>NOT_SUSPENDED</td>
-        <td>Blocked</td>
-    </tr>
-    <tr>
-        <td>BLOCKED</td>
-        <td>SUSPENDED</td>
-        <td>Suspended Blocked</td>
-    </tr>
-</table>
-
-<hr />
-
-<h2>13. R2 Error Handling</h2>
-
-<p>R2 performs validation at both the command-handler level and the PCB-management level.</p>
-
-<p>Command-level validation includes:</p>
-
-<ul>
-    <li>Invalid process names</li>
-    <li>Duplicate process names</li>
-    <li>Invalid process classes</li>
-    <li>Invalid priorities</li>
-    <li>Unknown processes</li>
-    <li>Protected system-process operations</li>
-    <li>Invalid process state transitions</li>
-</ul>
-
-<p>PCB-level validation includes:</p>
-
-<ul>
-    <li>Null PCB pointers</li>
-    <li>Failed memory allocation</li>
-    <li>Attempting to queue an already queued PCB</li>
-    <li>Attempting to remove a PCB that is not queued</li>
-    <li>Attempting to free a PCB that is still queued</li>
-</ul>
-
-<hr />
-
-<h2>14. R1 and R2 Architecture Summary</h2>
-
-<pre><code>R1
- |
- +-- Serial Communication
- |
- +-- Real-Time Clock
- |
- +-- Command Handler
-       |
-       +-- help
-       +-- version
-       +-- get time
-       +-- set time
-       +-- get date
-       +-- set date
-       +-- shutdown
-
-R2
- |
- +-- Process Control Blocks
- |
- +-- PCB Memory Management
- |
- +-- Ready Queue
- +-- Blocked Queue
- +-- Suspended Ready Queue
- +-- Suspended Blocked Queue
- |
- +-- Process Commands
-       |
-       +-- create
-       +-- delete
-       +-- block
-       +-- unblock
-       +-- suspend
-       +-- resume
-       +-- set priority
-       +-- show pcb
-       +-- show ready
-       +-- show blocked
-       +-- show all
-</code></pre>
-
-<h2>15. Summary</h2>
-
-<p>R1 establishes the basic MPX operating environment by providing serial communication, RTC access, command parsing, user input, command help, and system shutdown.</p>
-
-<p>R2 extends that foundation by introducing Process Control Blocks and process queue management. The PCB module provides memory allocation, process setup, lookup, insertion, removal, and cleanup functionality.</p>
-
-<p>The R2 command handler exposes this functionality to the user through commands for creating, deleting, blocking, unblocking, suspending, resuming, reprioritizing, and displaying PCBs.</p>
-
-<p>Together, R1 and R2 provide the foundation required for later MPX modules involving scheduling, dispatching, context switching, and additional process-management functionality.</p>
+<p>The command handler also provides specific error messages for invalid arguments, invalid operations, missing processes, and unknown commands.</p>

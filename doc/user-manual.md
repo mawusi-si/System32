@@ -1,350 +1,975 @@
-# MPX R1 User Manual
+# MPX User Manual
 
 ## 1. Introduction
 
-The MPX R1 User Manual explains how to use the MPX operating system command interface. It is intended for users who are unfamiliar with MPX and provides the commands and information needed to interact with the system.
+This manual explains how to use the current MPX operating system command interface through Module R2.
 
-R1 provides a serial-based command interface that allows the user to view the MPX version, read and change the system date and time, request command help, and safely shut down the system.
+MPX provides a serial-based command interface that allows users to:
+
+- View the MPX version
+- Read and change the system date and time
+- Get command help
+- Create and delete processes
+- Block and unblock processes
+- Suspend and resume processes
+- Change process priorities
+- Display process information
+- Safely shut down the system
+
+---
 
 ## 2. Starting MPX
 
-To start MPX, open a terminal in the MPX project directory and build the system:
+Open a terminal in the MPX project directory and build the system:
 
-```
+```bash
 make
 ```
 
 After the build completes, start MPX with:
 
-```
+```bash
 ./mpx.sh
 ```
 
-MPX will initialize the system and display the command interface. When MPX is ready, the user will see a welcome message followed by the `MPX>` prompt.
+MPX initializes the system and displays the command interface.
 
 Example:
 
-```
-Welcome to MPX R1 1.0. Type "help" for a list of commands.
+```text
+Welcome to MPX R2 1.0. Type "help" for a list of commands.
 
 MPX>
 ```
 
-The `MPX>` prompt means that MPX is ready to receive a command.
+When the `MPX>` prompt appears, MPX is ready to receive commands.
+
+---
 
 ## 3. MPX Command Prompt
 
-MPX uses a text-based command interface through the serial port. Commands are entered at the `MPX>` prompt.
+MPX uses a text-based command interface through the serial port.
 
-After entering a command, press **Enter** to execute it. MPX will display the result and then provide another `MPX>` prompt.
+Commands are entered at:
 
-For example:
-
+```text
+MPX>
 ```
+
+Press Enter to execute a command. MPX displays the result and then returns to the prompt.
+
+Example:
+
+```text
 MPX> version
-MPX version R1 1.0
-Compiled Sep 10 2026 at 14:32:24
+MPX version R2 1.0
+Compiled Sep 30 2026 at 14:32:24
 
 MPX>
 ```
 
-Commands must be entered using the command names and formats described in this manual.
+Commands and process names are case-sensitive.
 
-## 4. Commands
+---
 
-### 4.1 help
+## 4. Process Concepts
 
-The `help` command displays information about the available MPX commands.
+MPX uses Process Control Blocks (PCBs) to store information about processes.
+
+At the current stage of the project, processes can be created, managed, moved between states, and displayed.
+
+### 4.1 Process Name
+
+Every process has a unique name.
+
+Process names:
+
+- Can contain up to 8 characters
+- Cannot contain spaces
+- Must be unique
+
+The process name is used with commands such as:
+
+```text
+block proc1
+suspend proc1
+show pcb proc1
+```
+
+### 4.2 Process Class
+
+Every process has a class.
+
+```text
+0 = User
+1 = System
+```
+
+User processes can be managed using all process commands.
+
+System processes are protected. They cannot be:
+
+- Deleted
+- Blocked
+- Suspended
+- Assigned a new priority
+
+### 4.3 Priority
+
+Process priorities range from:
+
+```text
+0 to 9
+```
+
+A lower number means a higher priority.
+
+```text
+0 = Highest priority
+9 = Lowest priority
+```
+
+Ready processes are kept in priority order.
+
+Processes with the same priority remain in the order they entered that priority level.
+
+### 4.4 Process State
+
+A process can be:
+
+```text
+Ready
+Blocked
+```
+
+Ready means the process is available to run.
+
+Blocked means the process is waiting and cannot run until it is unblocked.
+
+New processes begin in the Ready state.
+
+### 4.5 Suspended Status
+
+Suspension is separate from the process state.
+
+A process can therefore be:
+
+```text
+Ready
+Ready + Suspended
+Blocked
+Blocked + Suspended
+```
+
+Suspending a process does not change whether it is Ready or Blocked.
+
+The suspended status is displayed as:
+
+```text
+Yes
+No
+```
+
+---
+
+## 5. Commands
+
+The available MPX commands are:
+
+```text
+help [command]
+version
+
+create <name> <class> <priority>
+delete <name>
+block <name>
+unblock <name>
+suspend <name>
+resume <name>
+set priority <name> <priority>
+
+show pcb <name>
+show ready
+show blocked
+show all
+
+get time
+set time hh:mm:ss
+get date
+set date mm/dd/yy
+
+shutdown
+```
+
+---
+
+### 5.1 help
+
+Displays information about MPX commands.
 
 Usage:
 
-```
+```text
 help
 ```
 
 Example:
 
-```
+```text
 MPX> help
 ```
 
-The command can also be used with a specific command to display additional information.
+To display information about a specific command:
 
-Usage:
-
-```
+```text
 help <command>
 ```
 
 Example:
 
-```
-MPX> help set time
-```
-
-This displays the purpose, usage, and an example for the `set time` command.
-
-The available commands are:
-
-```
-help [command]
-version
-get time
-set time hh:mm:ss
-get date
-set date mm/dd/yy
-shutdown
+```text
+MPX> help create
+create - Create a new PCB.
+Usage: create <name> <class> <priority>
+Class: 0 = User, 1 = System. Priority: 0-9.
 ```
 
-### 4.2 version
+If the command is not recognized:
 
-The `version` command displays the current MPX version and the date and time when the system was compiled.
+```text
+No help available: that is not a known command.
+```
+
+---
+
+### 5.2 version
+
+Displays the current MPX version and build information.
 
 Usage:
 
-```
+```text
 version
 ```
 
 Example:
 
-```
+```text
 MPX> version
-MPX version R1 1.0
-Compiled Sep 10 2026 at 14:32:24
+MPX version R2 1.0
+Compiled Sep 30 2026 at 14:32:24
 ```
 
-The version information is updated for each module.
+The version is updated for each MPX module.
 
-### 4.3 get time
+---
 
-The `get time` command displays the current system time stored in the real-time clock.
+### 5.3 create
+
+Creates a new process.
 
 Usage:
 
+```text
+create <name> <class> <priority>
 ```
+
+Parameters:
+
+- `<name>` — Unique process name, up to 8 characters.
+- `<class>` — `0` for User or `1` for System.
+- `<priority>` — `0` through `9`.
+
+Example:
+
+```text
+MPX> create proc1 0 3
+PCB created successfully.
+```
+
+The new process starts Ready and not suspended.
+
+Possible errors:
+
+```text
+Error: class must be 0 (User) or 1 (System).
+Usage: create <name> <class> <priority>
+Error: priority must be between 0 and 9.
+Error: a process with that name already exists.
+Error: could not create PCB.
+```
+
+---
+
+### 5.4 delete
+
+Deletes a user process.
+
+Usage:
+
+```text
+delete <name>
+```
+
+Example:
+
+```text
+MPX> delete proc1
+PCB deleted successfully.
+```
+
+A process can be deleted whether it is Ready, Blocked, or Suspended.
+
+System processes cannot be deleted.
+
+Possible errors:
+
+```text
+Usage: delete <name>
+Error: process not found.
+Error: system processes cannot be deleted.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.5 block
+
+Moves a user process into the Blocked state.
+
+Usage:
+
+```text
+block <name>
+```
+
+Example:
+
+```text
+MPX> block proc1
+PCB blocked successfully.
+```
+
+Blocking a process does not change its suspended status.
+
+Possible errors:
+
+```text
+Error: process not found.
+Error: system process cannot be blocked.
+Error: process is already blocked.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.6 unblock
+
+Moves a Blocked process back to Ready.
+
+Usage:
+
+```text
+unblock <name>
+```
+
+Example:
+
+```text
+MPX> unblock proc1
+PCB unblocked successfully.
+```
+
+The process returns to the Ready queue according to its priority.
+
+Its suspended status does not change.
+
+Possible errors:
+
+```text
+Error: process not found.
+Error: process is not blocked.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.7 suspend
+
+Suspends a user process.
+
+Usage:
+
+```text
+suspend <name>
+```
+
+Example:
+
+```text
+MPX> suspend proc1
+PCB suspended successfully.
+```
+
+The process remains in its current Ready or Blocked state.
+
+System processes cannot be suspended.
+
+Possible errors:
+
+```text
+Error: process not found.
+Error: system processes cannot be suspended.
+Error: process is already suspended.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.8 resume
+
+Resumes a suspended process.
+
+Usage:
+
+```text
+resume <name>
+```
+
+Example:
+
+```text
+MPX> resume proc1
+PCB resumed successfully.
+```
+
+The process remains in its current Ready or Blocked state.
+
+Possible errors:
+
+```text
+Error: process not found.
+Error: process is not suspended.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.9 set priority
+
+Changes the priority of a user process.
+
+Usage:
+
+```text
+set priority <name> <priority>
+```
+
+Example:
+
+```text
+MPX> set priority proc1 0
+PCB priority changed successfully.
+```
+
+Priority must be between `0` and `9`.
+
+If the process is Ready, it is moved to the correct position in the Ready queue.
+
+System process priorities cannot be changed.
+
+Possible errors:
+
+```text
+Usage: set priority <name> <priority>
+Error: priority must be between 0 and 9.
+Error: process not found.
+Error: system process priority cannot be changed.
+Error: could not remove PCB from its queue.
+```
+
+---
+
+### 5.10 show pcb
+
+Displays information about one process.
+
+Usage:
+
+```text
+show pcb <name>
+```
+
+Example:
+
+```text
+MPX> show pcb proc1
+
+Name: proc1
+Class: User
+State: Ready
+Suspended: No
+Priority: 3
+```
+
+If the process cannot be found:
+
+```text
+Error: process not found.
+```
+
+---
+
+### 5.11 show ready
+
+Displays all Ready processes.
+
+Usage:
+
+```text
+show ready
+```
+
+Example:
+
+```text
+MPX> show ready
+
+Name: sys1
+Class: System
+State: Ready
+Suspended: No
+Priority: 0
+
+Name: proc1
+Class: User
+State: Ready
+Suspended: No
+Priority: 3
+```
+
+Non-suspended Ready processes are displayed first in priority order, followed by suspended Ready processes.
+
+---
+
+### 5.12 show blocked
+
+Displays all Blocked processes.
+
+Usage:
+
+```text
+show blocked
+```
+
+Example:
+
+```text
+MPX> show blocked
+
+Name: proc1
+Class: User
+State: Blocked
+Suspended: No
+Priority: 3
+```
+
+Non-suspended Blocked processes are displayed first, followed by suspended Blocked processes.
+
+---
+
+### 5.13 show all
+
+Displays every process currently stored in the process queues.
+
+Usage:
+
+```text
+show all
+```
+
+Processes are displayed in this order:
+
+1. Ready and not suspended
+2. Blocked and not suspended
+3. Ready and suspended
+4. Blocked and suspended
+
+If there are no processes, nothing is displayed.
+
+---
+
+### 5.14 get time
+
+Displays the current system time.
+
+Usage:
+
+```text
 get time
 ```
 
 Example:
 
-```
+```text
 MPX> get time
 The current time is 18:38:38
 ```
 
-The time is displayed using a 24-hour clock in the format:
+The system uses a 24-hour clock:
 
-```
+```text
 hh:mm:ss
 ```
 
-### 4.4 set time
+---
 
-The `set time` command changes the current system time.
+### 5.15 set time
+
+Changes the current system time.
 
 Usage:
 
-```
+```text
 set time hh:mm:ss
 ```
 
-The system uses a 24-hour clock. Hours must be between 0 and 23. Minutes and seconds must be between 0 and 59.
+Valid ranges:
+
+```text
+Hours:   0-23
+Minutes: 0-59
+Seconds: 0-59
+```
 
 Example:
 
-```
+```text
 MPX> set time 18:35:00
 The current time is 18:35:00
 ```
 
-If an invalid time is entered, MPX displays an error message instead of changing the time.
+Invalid times produce an error and do not change the RTC.
 
-### 4.5 get date
+---
 
-The `get date` command displays the current system date stored in the real-time clock.
+### 5.16 get date
+
+Displays the current system date.
 
 Usage:
 
-```
+```text
 get date
 ```
 
 Example:
 
-```
+```text
 MPX> get date
-The current date is 09/10/2026
+The current date is 09/30/2026
 ```
 
-The date is displayed in the format:
+The date is displayed as:
 
-```
+```text
 mm/dd/yyyy
 ```
 
-### 4.6 set date
+---
 
-The `set date` command changes the current system date.
+### 5.17 set date
+
+Changes the current system date.
 
 Usage:
 
-```
+```text
 set date mm/dd/yy
 ```
 
-The month must be between 1 and 12. The day must be valid for the specified month. The year is entered as a two-digit value between 00 and 99.
+The month must be between `1` and `12`.
+
+The day must exist in the selected month.
+
+The year must be entered as two digits between `00` and `99`.
 
 Example:
 
+```text
+MPX> set date 09/30/26
+The current date is 09/30/2026
 ```
-MPX> set date 09/10/26
-The current date is 09/10/2026
-```
 
-MPX checks that the selected day exists in the specified month. Leap years are also taken into account when setting February dates.
+MPX also handles leap years when validating February dates.
 
-### 4.7 shutdown
+---
 
-The `shutdown` command exits the MPX command handler and allows the system to halt.
+### 5.18 shutdown
+
+Shuts down MPX.
 
 Usage:
 
-```
+```text
 shutdown
 ```
 
-MPX asks the user for confirmation before shutting down.
+MPX requires confirmation.
 
 Example:
 
-```
+```text
 MPX> shutdown
 Shut down MPX? Type "yes" to confirm: yes
 klogv: Starting system shutdown procedure...
 klogv: Halting CPU...
 ```
 
-To cancel the shutdown, enter anything other than `yes` or `y`.
+To cancel:
 
-Example:
-
-```
+```text
 MPX> shutdown
 Shut down MPX? Type "yes" to confirm: no
 Shutdown cancelled.
 ```
 
-## 5. Keyboard Input
+Entering anything other than `yes` or `y` cancels the shutdown.
 
-MPX receives user input through the serial port rather than a standard keyboard device.
+---
 
-The command interface supports normal alphanumeric characters, spaces, and special keyboard keys.
+## 6. Keyboard Input
+
+MPX receives input through the serial port.
 
 Supported input includes:
 
-* Letters `A-Z` and `a-z`
-* Numbers `0-9`
-* Space
-* Backspace
-* Delete
-* Left arrow
-* Right arrow
-* Up arrow
-* Down arrow
-* Carriage return
-* Newline
+- Letters `A-Z` and `a-z`
+- Numbers `0-9`
+- Space
+- Backspace
+- Delete
+- Left arrow
+- Right arrow
+- Up arrow
+- Down arrow
+- Enter
 
-Backspace and Delete can be used to remove characters while entering a command. The left and right arrow keys can be used to move the cursor within the current input.
+Backspace and Delete remove characters while entering a command.
 
-The up and down arrow keys are recognized but do not provide command history.
+The left and right arrows move the cursor through the current command.
 
-Because serial input does not automatically echo characters, MPX provides user feedback while characters are entered.
+The up and down arrows are recognized but do not provide command history.
 
-## 6. Error Messages
+MPX echoes characters back to the terminal while the user types.
 
-MPX provides messages when a command is not recognized or when invalid information is entered.
+---
 
-### Unknown command
+## 7. Error Messages
 
-If an unknown command is entered, MPX displays:
+MPX displays error messages when commands or arguments are invalid.
 
-```
+### Unknown Command
+
+```text
 Unrecognized command. Type "help" for a list.
 ```
 
-The user can then enter `help` to see the available commands.
+### Process Not Found
 
-### Invalid time
-
-If an invalid time is entered, MPX displays an error describing the valid range.
-
-For example:
-
+```text
+Error: process not found.
 ```
+
+Process names must match exactly.
+
+### Invalid Class
+
+```text
+Error: class must be 0 (User) or 1 (System).
+```
+
+### Invalid Priority
+
+```text
+Error: priority must be between 0 and 9.
+```
+
+### Duplicate Process Name
+
+```text
+Error: a process with that name already exists.
+```
+
+### Process Creation Failure
+
+```text
+Error: could not create PCB.
+```
+
+### Protected System Process
+
+Depending on the command:
+
+```text
+Error: system processes cannot be deleted.
+Error: system process cannot be blocked.
+Error: system processes cannot be suspended.
+Error: system process priority cannot be changed.
+```
+
+### Invalid Process State
+
+```text
+Error: process is already blocked.
+Error: process is not blocked.
+Error: process is already suspended.
+Error: process is not suspended.
+```
+
+### Queue Error
+
+```text
+Error: could not remove PCB from its queue.
+```
+
+This indicates an internal PCB queue problem and should not normally occur.
+
+### Invalid Time
+
+Example:
+
+```text
 Error: hours must be between 0 and 23.
 ```
 
-### Invalid date
+### Invalid Date
 
-If an invalid date is entered, MPX displays an error.
+Example:
 
-For example:
-
-```
+```text
 Error: that day does not exist in the month given.
 ```
 
-### Incorrect command format
+### Incorrect Command Format
 
-If a command does not contain the required information, MPX displays the correct usage.
+MPX displays the expected usage when required arguments are missing or invalid.
 
-For example:
+Examples:
 
-```
+```text
+Usage: create <name> <class> <priority>
+Usage: delete <name>
+Usage: set priority <name> <priority>
 Usage: set time hh:mm:ss   (24 hour clock)
 ```
 
-The user can also use the `help` command to see the correct format for a command.
+Use `help` or `help <command>` to check command syntax.
 
-## 7. Example Session
+---
 
-The following is an example of a typical MPX R1 session:
+## 8. Example Session
 
-```
-Welcome to MPX R1 1.0. Type "help" for a list of commands.
+The following example demonstrates several MPX features:
 
-MPX> help
-MPX commands. Type "help <command>" for details.
+```text
+Welcome to MPX R2 1.0. Type "help" for a list of commands.
 
-  help [command]      List commands, or explain one
-  version             Show the version and build date
-  get time            Show the current time
-  set time hh:mm:ss   Set the current time
-  get date            Show the current date
-  set date mm/dd/yy   Set the current date
-  shutdown            Halt MPX (asks for confirmation)
+MPX> create proc1 0 3
+PCB created successfully.
 
-MPX> version
-MPX version R1 1.0
-Compiled Sep 10 2026 at 14:32:24
+MPX> create proc2 0 1
+PCB created successfully.
 
-MPX> get time
-The current time is 18:38:38
+MPX> create sys1 1 0
+PCB created successfully.
 
-MPX> set time 18:35:00
-The current time is 18:35:00
+MPX> show ready
 
-MPX> get date
-The current date is 09/10/2026
+Name: sys1
+Class: System
+State: Ready
+Suspended: No
+Priority: 0
 
-MPX> set date 09/10/26
-The current date is 09/10/2026
+Name: proc2
+Class: User
+State: Ready
+Suspended: No
+Priority: 1
+
+Name: proc1
+Class: User
+State: Ready
+Suspended: No
+Priority: 3
+
+MPX> block proc1
+PCB blocked successfully.
+
+MPX> show pcb proc1
+
+Name: proc1
+Class: User
+State: Blocked
+Suspended: No
+Priority: 3
+
+MPX> unblock proc1
+PCB unblocked successfully.
+
+MPX> suspend proc2
+PCB suspended successfully.
+
+MPX> show pcb proc2
+
+Name: proc2
+Class: User
+State: Ready
+Suspended: Yes
+Priority: 1
+
+MPX> resume proc2
+PCB resumed successfully.
+
+MPX> set priority proc1 0
+PCB priority changed successfully.
+
+MPX> show all
+
+Name: sys1
+Class: System
+State: Ready
+Suspended: No
+Priority: 0
+
+Name: proc1
+Class: User
+State: Ready
+Suspended: No
+Priority: 0
+
+Name: proc2
+Class: User
+State: Ready
+Suspended: No
+Priority: 1
+
+MPX> delete sys1
+Error: system processes cannot be deleted.
+
+MPX> delete proc1
+PCB deleted successfully.
+
+MPX> show pcb proc1
+Error: process not found.
 
 MPX> shutdown
 Shut down MPX? Type "yes" to confirm: yes
 klogv: Starting system shutdown procedure...
 klogv: Halting CPU...
 ```
+
+When two Ready processes have the same priority, they remain in FIFO order within that priority. For example, after `proc1` is changed to priority `0`, it appears after `sys1`, which was already at priority `0`.
 
 The session ends after the shutdown command is confirmed.
