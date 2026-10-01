@@ -187,7 +187,8 @@ struct pcb *pcb_allocate(void)
 
 int pcb_free(struct pcb *p)
 {
-    int result;
+    int stack_result;
+    int pcb_result;
 
     if (p == NULL){
         return -1;
@@ -196,12 +197,18 @@ int pcb_free(struct pcb *p)
     if (p->queued){
         return -1;
     }
-    result = sys_free_mem(p->stack);
 
-    if (result != 0){
-        return result;
+    /* Free both the stack and the PCB struct. We attempt the second free even
+     * if the first fails, so a partial failure still releases what it can.
+     * sys_free_mem() has no backing allocator until R5 and currently returns
+     * -1, so callers must treat that failure as expected for now. */
+    stack_result = sys_free_mem(p->stack);
+    pcb_result = sys_free_mem(p);
+
+    if (stack_result != 0 || pcb_result != 0){
+        return -1;
     }
-    return sys_free_mem(p);
+    return 0;
 }
 
 /*Create and initialize a PCB*/

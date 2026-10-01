@@ -376,10 +376,10 @@ static void cmd_delete(const char *args)
 		print("Error: could not remove PCB from its queue.\r\n");
 		return;
 	}
-	if (pcb_free(p) != 0) {
-		print("Error: could not free PCB memory.\r\n");
-		return;
-	}
+	/* The PCB is now out of every queue, so the process is deleted. Memory
+	 * reclamation depends on sys_free_mem(), which has no heap until R5, so a
+	 * free failure is a non-fatal leak for now rather than a user error. */
+	pcb_free(p);
 	print("PCB deleted successfully.\r\n");
 }
 
