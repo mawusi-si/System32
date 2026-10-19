@@ -171,8 +171,9 @@ struct pcb *pcb_allocate(void)
     /* Initialize stack */
     memset(p->stack, 0, PCB_STACK_SIZE);
 
+    /* Leave room at the top of the stack for the saved context (R3) */
     p->stack_pointer =
-        p->stack + PCB_STACK_SIZE - sizeof(void *);
+        p->stack + PCB_STACK_SIZE - sizeof(struct context);
 
     p->class = USER_PROCESS;
     p->priority = 0;

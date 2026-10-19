@@ -2,6 +2,36 @@
 #define MPX_PCB_H
 
 #include <stddef.h>
+#include <stdint.h>
+
+/*Saved registers for a process (R3)
+*The order here has to match sys_call_isr.s. The ISR pushes things in the
+*opposite order, so the last thing pushed is the first field.
+*eip, cs and eflags are pushed by the CPU itself when int 0x60 happens.
+*/
+struct context{
+    /*segment registers, pushed by the ISR*/
+    uint32_t ds;
+    uint32_t es;
+    uint32_t fs;
+    uint32_t gs;
+    uint32_t ss;
+
+    /*general registers, pushed by pushad*/
+    uint32_t edi;
+    uint32_t esi;
+    uint32_t ebp;
+    uint32_t esp;
+    uint32_t ebx;
+    uint32_t edx;
+    uint32_t ecx;
+    uint32_t eax;
+
+    /*pushed by the CPU*/
+    uint32_t eip;
+    uint32_t cs;
+    uint32_t eflags;
+};
 
 /*Process class*/
 #define USER_PROCESS 0

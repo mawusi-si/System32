@@ -19,6 +19,8 @@ kernel/kmain.o: kernel/kmain.c include/mpx/gdt.h include/mpx/interrupts.h \
   include/sys_req.h include/string.h include/memory.h \
   include/command_handler.h
 
+kernel/sys_call.o: kernel/sys_call.c include/mpx/pcb.h include/sys_req.h
+
 KERNEL_OBJECTS=\
 	kernel/core-asm.o\
 	kernel/sys_call_isr.o\
@@ -26,4 +28,5 @@ KERNEL_OBJECTS=\
 	kernel/rtc.o\
 	kernel/core-c.o\
 	kernel/pcb.o\
+	kernel/sys_call.o\
 	kernel/kmain.o

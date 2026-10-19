@@ -3,10 +3,11 @@
 #include <mpx/pcb.h>
 #include <string.h>
 #include <sys_req.h>
+#include <processes.h>
 
 #include "command_handler.h"
 
-#define VERSION "R2 1.0"
+#define VERSION "R3 1.0"
 #define LINE_MAX 100
 
 
@@ -84,9 +85,13 @@ static int parse_one_number(const char *s, int *value)
 		s++;
 	}
 	while (*s >= '0' && *s <= '9'){
+		/* stop big numbers from overflowing, priority is only 0-9 anyway */
+		if (found >= 2){
+			return 0;
+		}
 		number = number * 10 + (*s - '0');
 		s++;
-		found = 1;
+		found++;
 	}
 	while (*s == ' '){
 		s++;
@@ -291,64 +296,57 @@ static void show_pcb(struct pcb *p)
 	print("\r\n\r\n");
 }
 
-static void cmd_create(const char *args)
+/* Read the name part of args into name. Returns 1 if ok, 0 if the
+ * name is empty or longer than 8 characters. Moves args past the name. */
+static int read_name(const char **args, char *name)
+{
+	size_t i = 0;
+	const char *a = *args;
+
+	while (*a == ' '){
+		a++;
+	}
+	while (*a != '\0' && *a != ' '){
+		if (i >= PCB_NAME_LENGTH - 1){
+			return 0;
+		}
+		name[i++] = *a++;
+	}
+	name[i] = '\0';
+	*args = a;
+	return i > 0;
+}
+
+/* Find the PCB named in args. Prints the usage message if no name was
+ * given, or an error if it isn't found. Returns NULL in both cases. */
+static struct pcb *find_from_args(const char *args, const char *usage)
 {
 	char name[PCB_NAME_LENGTH];
-	int class;
-	int priority;
-	size_t i = 0;
 	struct pcb *p;
 
 	while (*args == ' '){
 		args++;
 	}
-	while (*args != '\0' && *args != ' ' && i < PCB_NAME_LENGTH - 1){
-		name[i++] = *args++;
+	if (*args == '\0'){
+		print(usage);
+		return NULL;
 	}
-	name[i] = '\0';
-
-	while (*args == ' '){
-		args++;
-	}
-	if (*args == '0' && (args[1] == ' ' || args[1] == '\0')) {
-        class = USER_PROCESS;
-    } else if (*args == '1' && (args[1] == ' ' || args[1] == '\0')) {
-        class = SYSTEM_PROCESS;
-    } else {
-        print("Error: class must be 0 (User) or 1 (System).\r\n");
-        return;
-	}
-
-	/* Move to priority*/
-	while (*args != '\0' && *args != ' '){
-		args++;
+	if (!read_name(&args, name)){
+		print("Error: name must be 1-8 characters.\r\n");
+		return NULL;
 	}
 	while (*args == ' '){
 		args++;
 	}
-	if (!parse_one_number(args, &priority)){
-		print("Usage: create <name> <class> <priority>\r\n");
-		return;
+	if (*args != '\0'){
+		print(usage);
+		return NULL;
 	}
-
-	if (priority < 0 || priority > 9){
-        print("Error: priority must be between 0 and 9.\r\n");
-        return;
-    }
-
-	if (pcb_find(name) != NULL){
-		print("Error: a process with that name already exists.\r\n");
-		return;
-	}
-	p = pcb_setup(name, class, priority);
-
+	p = pcb_find(name);
 	if (p == NULL){
-		print("Error: could not create PCB.\r\n");
-		return;
+		print("Error: process not found.\r\n");
 	}
-	pcb_insert(p);
-
-	print("PCB created successfully.\r\n");
+	return p;
 }
 
 static void cmd_delete(const char *args)
@@ -388,13 +386,9 @@ static void cmd_block(const char *args)
 {
 	struct pcb *p;
 
-	while (*args == ' '){
-		args++;
-	}
-	p = pcb_find(args);
+	p = find_from_args(args, "Usage: block <name>\r\n");
 
 	if (p == NULL){
-		print("Error: process not found.\r\n");
 		return;
 	}
 	if (p->class == SYSTEM_PROCESS){
@@ -423,13 +417,9 @@ static void cmd_unblock(const char *args)
 {
 	struct pcb *p;
 
-	while (*args == ' '){
-		args++;
-	}
-	p = pcb_find(args);
+	p = find_from_args(args, "Usage: unblock <name>\r\n");
 
 	if (p == NULL){
-		print("Error: process not found.\r\n");
 		return;
 	}
 	if (p->state != BLOCKED){
@@ -452,13 +442,9 @@ static void cmd_suspend(const char *args)
 {
 	struct pcb *p;
 
-	while (*args == ' '){
-		args++;
-	}
-	p = pcb_find(args);
+	p = find_from_args(args, "Usage: suspend <name>\r\n");
 
 	if (p == NULL){
-		print("Error: process not found.\r\n");
 		return;
 	}
 	if (p->class == SYSTEM_PROCESS){
@@ -485,13 +471,9 @@ static void cmd_resume(const char *args)
 {
 	struct pcb *p;
 
-	while (*args == ' '){
-		args++;
-	}
-	p = pcb_find(args);
+	p = find_from_args(args, "Usage: resume <name>\r\n");
 
 	if (p == NULL){
-		print("Error: process not found.\r\n");
 		return;
 	}
 	if (p->suspended != SUSPENDED){
@@ -513,17 +495,20 @@ static void cmd_resume(const char *args)
 static void cmd_set_priority(const char *args)
 {
 	char name[PCB_NAME_LENGTH];
-	size_t i = 0;
 	int priority;
 	struct pcb *p;
 
 	while (*args == ' '){
 		args++;
 	}
-	while (*args != '\0' && *args != ' ' && i < PCB_NAME_LENGTH -1){
-		name[i++] = *args++;
+	if (*args == '\0'){
+		print("Usage: set priority <name> <priority>\r\n");
+		return;
 	}
-	name [i] = '\0';
+	if (!read_name(&args, name)){
+		print("Error: name must be 1-8 characters.\r\n");
+		return;
+	}
 
 	while (*args == ' '){
 		args++;
@@ -546,13 +531,18 @@ static void cmd_set_priority(const char *args)
 		print("Error: system process priority cannot be changed.\r\n");
 		return;
 	}
-	if(pcb_remove(p) != 0){
-		print("Error: could not remove PCB from its queue.\r\n");
-		return;
+	/* Only the ready queues are sorted by priority. Blocked queues are
+	 * FIFO, so a blocked PCB keeps its spot and we just change the number. */
+	if (p->priority != priority && p->state == READY){
+		if(pcb_remove(p) != 0){
+			print("Error: could not remove PCB from its queue.\r\n");
+			return;
+		}
+		p->priority = priority;
+		pcb_insert(p);
+	} else {
+		p->priority = priority;
 	}
-	p->priority = priority;
-
-	pcb_insert(p);
 
 	print("PCB priority changed successfully.\r\n");
 }
@@ -562,14 +552,9 @@ static void cmd_show_pcb(const char *args)
 {
 	struct pcb *p;
 
-	while (*args == ' '){
-		args++;
-	}
-
-	p = pcb_find(args);
+	p = find_from_args(args, "Usage: show pcb <name>\r\n");
 
 	if (p == NULL){
-		print("Error: process not found.\r\n");
 		return;
 	}
 	show_pcb(p);
@@ -639,15 +624,147 @@ static void cmd_show_all(void)
 	}
 }
 
+/* R3 commands */
+
+#define R3_PRIORITY 1
+
+static const char *r3_names[5] = {"proc1", "proc2", "proc3", "proc4", "proc5"};
+static void (*r3_funcs[5])(void) = {proc1, proc2, proc3, proc4, proc5};
+
+/* Make a PCB for one of the test processes and set up its context at the
+ * top of its stack. Returns 0 if it worked. */
+static int load_process(const char *name, void (*func)(void), int suspended)
+{
+	struct pcb *p;
+	struct context *ctx;
+
+	if (pcb_find(name) != NULL){
+		print("Error: ");
+		print(name);
+		print(" is already loaded.\r\n");
+		return -1;
+	}
+	p = pcb_setup(name, USER_PROCESS, R3_PRIORITY);
+	if (p == NULL){
+		print("Error: could not create PCB for ");
+		print(name);
+		print(".\r\n");
+		return -1;
+	}
+
+	ctx = (struct context *)p->stack_pointer;
+	memset(ctx, 0, sizeof(struct context));
+	ctx->cs = 0x08;
+	ctx->ds = 0x10;
+	ctx->es = 0x10;
+	ctx->fs = 0x10;
+	ctx->gs = 0x10;
+	ctx->ss = 0x10;
+	ctx->ebp = (uint32_t)p->stack;
+	ctx->esp = (uint32_t)(p->stack + PCB_STACK_SIZE);
+	ctx->eip = (uint32_t)func;
+	ctx->eflags = 0x0202;
+
+	if (suspended){
+		p->suspended = SUSPENDED;
+	}
+	pcb_insert(p);
+	return 0;
+}
+
+static void cmd_yield(void)
+{
+	sys_req(IDLE);
+}
+
+static void cmd_loadr3(int suspended)
+{
+	int i;
+	int loaded = 0;
+
+	for (i = 0; i < 5; i++){
+		if (load_process(r3_names[i], r3_funcs[i], suspended) == 0){
+			loaded++;
+		}
+	}
+	print_int(loaded);
+	if (suspended){
+		print(" R3 process(es) loaded as suspended.\r\n");
+	} else {
+		print(" R3 process(es) loaded.\r\n");
+	}
+}
+
+static void cmd_load(const char *args)
+{
+	char name[PCB_NAME_LENGTH];
+	int i;
+
+	while (*args == ' '){
+		args++;
+	}
+	if (*args == '\0'){
+		print("Usage: load <name>   (proc1 to proc5)\r\n");
+		return;
+	}
+	if (read_name(&args, name)){
+		for (i = 0; i < 5; i++){
+			if (strcmp(name, r3_names[i]) == 0){
+				if (load_process(r3_names[i], r3_funcs[i], 0) == 0){
+					print(name);
+					print(" loaded.\r\n");
+				}
+				return;
+			}
+		}
+	}
+	print("Error: not a test process. Use proc1 to proc5.\r\n");
+}
+
+static void cmd_resume_all(void)
+{
+	int count = 0;
+	struct pcb *p;
+
+	/* keep taking the head of the suspended queues until they are empty */
+	while ((p = pcb_suspended_ready_head()) != NULL){
+		if (pcb_remove(p) != 0){
+			break;
+		}
+		p->suspended = NOT_SUSPENDED;
+		pcb_insert(p);
+		count++;
+	}
+	while ((p = pcb_suspended_blocked_head()) != NULL){
+		if (pcb_remove(p) != 0){
+			break;
+		}
+		p->suspended = NOT_SUSPENDED;
+		pcb_insert(p);
+		count++;
+	}
+	print_int(count);
+	print(" PCB(s) resumed.\r\n");
+}
+
 static void cmd_help(const char *args)
 {
         if (match(args, "version")) {
                 print("version - Print the MPX version and the date it was built.\r\n"
                       "Usage: version\r\n");
-        } else if (match(args, "create")) {
-                print("create - Create a new PCB.\r\n"
-                      "Usage: create <name> <class> <priority>\r\n"
-                      "Class: 0 = User, 1 = System. Priority: 0-9.\r\n");
+        } else if (match(args, "yield")) {
+                print("yield - Let the loaded processes run until they all exit.\r\n"
+                      "Usage: yield\r\n");
+        } else if (match(args, "loadr3")) {
+                print("loadr3 - Load the 5 R3 test processes (proc1-proc5) as ready.\r\n"
+                      "Usage: loadr3 [suspended]\r\n"
+                      "Add \"suspended\" to load them ready but suspended.\r\n");
+        } else if (match(args, "load")) {
+                print("load - Load one R3 test process as ready.\r\n"
+                      "Usage: load <name>   (proc1 to proc5)\r\n");
+        } else if (match(args, "resume all")) {
+                print("resume all - Resume every suspended PCB.\r\n"
+                      "Usage: resume all\r\n");
         } else if (match(args, "delete")) {
             print("delete - Delete a user PCB.\r\n"
                   "Usage: delete <name>\r\n");
@@ -705,24 +822,27 @@ static void cmd_help(const char *args)
 	} else {
 		print("MPX commands. Type \"help <command>\" for details.\r\n"
 		      "\r\n"
-		      "  help [command]                 List commands, or explain one\r\n"
-		      "  version             			Show the version and build date\r\n"
-			  "  create <name> <class> <prio>	Create a PCB\r\n"
-			  "  delete <name>					Delete a PCB\r\n"
-			  "  block <name>					Block a PCB\r\n"
-			  "  unblock <name>					Unblock a PCB\r\n"
-			  "  suspend <name>					Suspend a PCB\r\n"
-			  "  resume <name>					Resume a PCB\r\n"
-			  "  set priority <name> <prio>		Change priority\r\n"
-			  "  show pcb <name>				Show one PCB\r\n"
-			  "  show ready 					Show ready PCBs\r\n"
-			  "  show blocked					Show blocked PCBs\r\n"
-			  "  show all						Show all PCBs\r\n"
-		      "  get time            			Show the current time\r\n"
-		      "  set time hh:mm:ss   			Set the current time\r\n"
-		      "  get date            			Show the current date\r\n"
-		      "  set date mm/dd/yy   			Set the current date\r\n"
-		      "  shutdown            			Halt MPX (asks for confirmation)\r\n");
+		      "  help [command]                List commands, or explain one\r\n"
+		      "  version                       Show the version and build date\r\n"
+		      "  loadr3 [suspended]            Load proc1-proc5\r\n"
+		      "  load <name>                   Load one test process\r\n"
+		      "  yield                         Run the loaded processes\r\n"
+		      "  delete <name>                 Delete a PCB\r\n"
+		      "  block <name>                  Block a PCB\r\n"
+		      "  unblock <name>                Unblock a PCB\r\n"
+		      "  suspend <name>                Suspend a PCB\r\n"
+		      "  resume <name>                 Resume a PCB\r\n"
+		      "  resume all                    Resume all suspended PCBs\r\n"
+		      "  set priority <name> <prio>    Change priority\r\n"
+		      "  show pcb <name>               Show one PCB\r\n"
+		      "  show ready                    Show ready PCBs\r\n"
+		      "  show blocked                  Show blocked PCBs\r\n"
+		      "  show all                      Show all PCBs\r\n"
+		      "  get time                      Show the current time\r\n"
+		      "  set time hh:mm:ss             Set the current time\r\n"
+		      "  get date                      Show the current date\r\n"
+		      "  set date mm/dd/yy             Set the current date\r\n"
+		      "  shutdown                      Halt MPX (asks for confirmation)\r\n");
 	}
 }
 
@@ -762,8 +882,14 @@ void command_handler(void)
 			cmd_help(args);
 		} else if (match(line, "version") != 0) {
 			cmd_version();
-		} else if ((args = match (line, "create")) != 0){
-			cmd_create(args);
+		} else if (match(line, "yield") != 0){
+			cmd_yield();
+		} else if (match(line, "loadr3 suspended") != 0){
+			cmd_loadr3(1);
+		} else if (match(line, "loadr3") != 0){
+			cmd_loadr3(0);
+		} else if ((args = match(line, "load")) != 0){
+			cmd_load(args);
 		} else if ((args = match (line, "delete")) != 0){
 			cmd_delete(args);
 		} else if ((args = match(line, "block")) != 0){
@@ -772,7 +898,9 @@ void command_handler(void)
 			cmd_unblock(args);
 		} else if ((args = match(line, "suspend")) != 0){
 			cmd_suspend(args);
-		}else if ((args = match(line, "resume")) != 0){
+		} else if (match(line, "resume all") != 0){
+			cmd_resume_all();
+		} else if ((args = match(line, "resume")) != 0){
 			cmd_resume(args);
 		} else if ((args = match(line, "set priority")) != 0){
 			cmd_set_priority(args);
