@@ -4,6 +4,7 @@
 #include <string.h>
 #include <sys_req.h>
 #include <processes.h>
+#include <alarm.h>
 
 #include "command_handler.h"
 
@@ -752,7 +753,11 @@ static void cmd_help(const char *args)
         if (match(args, "version")) {
                 print("version - Print the MPX version and the date it was built.\r\n"
                       "Usage: version\r\n");
-        } else if (match(args, "yield")) {
+				} else if (match(args, "alarm")) {
+					print("alarm - Display a message at or after a specified time.\r\n"
+						"Usage: alarm hh:mm:ss <message>\r\n"
+					    "Uses a 24-hour clock: earlier times are already due today.\r\n");
+					} else if (match(args, "yield")) {
                 print("yield - Let the loaded processes run until they all exit.\r\n"
                       "Usage: yield\r\n");
         } else if (match(args, "loadr3")) {
@@ -824,6 +829,7 @@ static void cmd_help(const char *args)
 		      "\r\n"
 		      "  help [command]                List commands, or explain one\r\n"
 		      "  version                       Show the version and build date\r\n"
+			  "  alarm hh:mm:ss <message>       Create an independent alarm\r\n"
 		      "  loadr3 [suspended]            Load proc1-proc5\r\n"
 		      "  load <name>                   Load one test process\r\n"
 		      "  yield                         Run the loaded processes\r\n"
@@ -882,6 +888,8 @@ void command_handler(void)
 			cmd_help(args);
 		} else if (match(line, "version") != 0) {
 			cmd_version();
+		}else if ((args = match(line, "alarm")) != 0) {
+			alarm_create(args);
 		} else if (match(line, "yield") != 0){
 			cmd_yield();
 		} else if (match(line, "loadr3 suspended") != 0){

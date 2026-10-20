@@ -60,10 +60,36 @@ static void rtc_wait_for_stable(void)
 
 void rtc_get_time(int *hours, int *minutes, int *seconds)
 {
-	rtc_wait_for_stable();
-	*hours   = bcd_to_decimal(rtc_read(RTC_HOURS));
-	*minutes = bcd_to_decimal(rtc_read(RTC_MINUTES));
-	*seconds = bcd_to_decimal(rtc_read(RTC_SECONDS));
+	unsigned char h1, m1, s1;
+	unsigned char h2, m2, s2;
+
+	for (;;) {
+		rtc_wait_for_stable();
+		if (rtc_read(RTC_STATUS_A) & RTC_UIP) {
+			continue;
+		}
+
+		h1 = rtc_read(RTC_HOURS);
+		m1 = rtc_read(RTC_MINUTES);
+		s1 = rtc_read(RTC_SECONDS);
+
+		if (rtc_read(RTC_STATUS_A) & RTC_UIP) {
+			continue;
+		}
+
+		h2 = rtc_read(RTC_HOURS);
+		m2 = rtc_read(RTC_MINUTES);
+		s2 = rtc_read(RTC_SECONDS);
+
+		if(!(rtc_read(RTC_STATUS_A) & RTC_UIP) &&
+		   h1 == h2 && m1 == m2 && s1 == s2) {
+			break;
+		}
+	}
+
+	*hours = bcd_to_decimal(h1);
+	*minutes = bcd_to_decimal(m1);
+	*seconds = bcd_to_decimal(s1);
 }
 
 void rtc_get_date(int *month, int *day, int *year)
