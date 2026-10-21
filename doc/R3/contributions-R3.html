@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MPX R3 Contributions</title>
+<style>
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    max-width: 850px;
+    margin: 40px auto;
+    padding: 0 25px;
+    color: #222;
+    line-height: 1.65;
+}
+h1 {
+    font-size: 28px;
+    border-bottom: 2px solid #333;
+    padding-bottom: 12px;
+}
+h2 {
+    font-size: 22px;
+    margin-top: 38px;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 7px;
+}
+h3 {
+    font-size: 17px;
+    margin-top: 24px;
+}
+li {
+    margin: 8px 0;
+}
+code {
+    font-family: Consolas, "Courier New", monospace;
+    background: #f1f1f1;
+    padding: 2px 4px;
+    border-radius: 3px;
+}
+hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 30px 0;
+}
+@media print {
+    body {
+        max-width: none;
+        margin: 0;
+        font-size: 11pt;
+    }
+    h2, h3 {
+        break-after: avoid;
+    }
+}
+</style>
+</head>
+<body>
+
+<h1>MPX Contributions</h1>
+
+<h2>Jake</h2>
+
+<h3>R3</h3>
+
+<ul>
+<li>Built and tested the standalone R3 system.</li>
+<li>Tested the R3 dispatcher and process execution.</li>
+<li>Verified that <code>loadr3</code> successfully loaded all five test processes.</li>
+</ul>
+
+<hr>
+
+<h2>Tyler</h2>
+
+<h3>R3</h3>
+
+<ul>
+<li>Tested <code>yield</code> and confirmed 15 process dispatches and five process exits.</li>
+<li>Verified that execution returned to the command handler after the test processes terminated.</li>
+</ul>
+
+<hr>
+
+<h2>Finan</h2>
+
+<h3>R3</h3>
+
+<ul>
+<li>Tested process suspension, resumption, and PCB management during integration testing.</li>
+<li>Reviewed <code>kernel/sys_call.c</code> and <code>kernel/sys_call_isr.s</code>.</li>
+<li>Prepared the R3 User Manual and Programmer's Manual.</li>
+<li>Organized the project documentation for the R3 release.</li>
+</ul>
+
+<hr>
+
+<h2>Mawusi</h2>
+
+<h3>R3</h3>
+
+<ul>
+<li>Implemented the R3 process dispatcher.</li>
+<li>Worked on the system call interrupt handler and context switching.</li>
+<li>Implemented support for <code>IDLE</code> and <code>EXIT</code> system requests.</li>
+<li>Worked on process context initialization and loading the R3 test processes.</li>
+<li>Added process-loading commands to the command handler.</li>
+<li>Integrated process dispatching with the existing PCB subsystem.</li>
+</ul>
+
+<hr>
+
+</body>
+</html>

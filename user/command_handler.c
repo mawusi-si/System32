@@ -563,72 +563,50 @@ static void cmd_show_pcb(const char *args)
 	show_pcb(p);
 }
 
+/* Display a named PCB queue, including empty queues. */
+static void show_queue(const char *title, struct pcb *current)
+{
+    print("\r\n========== ");
+    print(title);
+    print(" ==========\r\n");
+
+    if (current == NULL){
+        print("No processes.\r\n");
+        return;
+    }
+
+    while (current != NULL){
+        show_pcb(current);
+        current = current->next;
+    }
+}
+
 static void cmd_show_ready(void)
 {
-    struct pcb *current = pcb_ready_head();
-
-    while (current != NULL){
-        show_pcb(current);
-        current = current->next;
-    }
-
-    current = pcb_suspended_ready_head();
-
-    while (current != NULL){
-        show_pcb(current);
-        current = current->next;
-    }
+    show_queue("READY QUEUE", pcb_ready_head());
+    show_queue("SUSPENDED READY QUEUE", pcb_suspended_ready_head());
 }
 
 static void cmd_show_blocked(void)
 {
-    struct pcb *current = pcb_blocked_head();
-
-    while (current != NULL){
-        show_pcb(current);
-        current = current->next;
-    }
-
-    current = pcb_suspended_blocked_head();
-
-    while (current != NULL){
-        show_pcb(current);
-        current = current->next;
-    }
+    show_queue("BLOCKED QUEUE", pcb_blocked_head());
+    show_queue("SUSPENDED BLOCKED QUEUE", pcb_suspended_blocked_head());
 }
 
 static void cmd_show_all(void)
 {
-	struct pcb *current;
+    print("\r\n========== RUNNING PROCESS ==========\r\n");
 
-	if (current_process != NULL){
-		show_pcb(current_process);
-	}
+    if (current_process != NULL){
+        show_pcb(current_process);
+    }else{
+        print("No running PCB.\r\n");
+    }
 
-	current = pcb_ready_head();
-
-	while (current !=NULL){
-		show_pcb(current);
-		current = current->next;
-	}
-	current = pcb_blocked_head();
-
-	while (current != NULL){
-		show_pcb(current);
-		current = current->next;
-	}
-	current = pcb_suspended_ready_head();
-
-	while (current != NULL){
-		show_pcb(current);
-		current = current->next;
-	}
-	current = pcb_suspended_blocked_head();
-
-	while (current != NULL){
-		show_pcb(current);
-		current = current->next;
-	}
+    show_queue("READY QUEUE", pcb_ready_head());
+    show_queue("BLOCKED QUEUE", pcb_blocked_head());
+    show_queue("SUSPENDED READY QUEUE", pcb_suspended_ready_head());
+    show_queue("SUSPENDED BLOCKED QUEUE", pcb_suspended_blocked_head());
 }
 
 /* R3 commands */

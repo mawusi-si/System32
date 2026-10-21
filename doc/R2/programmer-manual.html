@@ -1,0 +1,1034 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MPX R3 Programmer's Manual</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  max-width: 850px;
+  margin: 40px auto;
+  padding: 0 25px;
+  color: #222;
+  line-height: 1.65;
+}
+h1 {
+  font-size: 28px;
+  border-bottom: 2px solid #333;
+  padding-bottom: 12px;
+}
+h2 {
+  font-size: 22px;
+  margin-top: 38px;
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 7px;
+}
+h3 {
+  font-size: 17px;
+  margin-top: 26px;
+}
+p { margin: 12px 0; }
+li { margin: 8px 0; }
+pre {
+  background: #f4f4f4;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  padding: 14px;
+  overflow-x: auto;
+  line-height: 1.5;
+  font-size: 13px;
+}
+code {
+  font-family: Consolas, "Courier New", monospace;
+}
+p code, li code, h3 code {
+  background: #f1f1f1;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 20px 0;
+}
+th, td {
+  border: 1px solid #ccc;
+  padding: 10px;
+  text-align: left;
+}
+th { background: #eee; }
+hr {
+  border: none;
+  border-top: 1px solid #ddd;
+  margin: 30px 0;
+}
+@media print {
+  body {
+    max-width: none;
+    margin: 0;
+    font-size: 11pt;
+  }
+  h2, h3 { break-after: avoid; }
+  pre, table { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<h1>MPX R3 Programmer's Manual</h1>
+
+<h2>1. Introduction</h2>
+
+<p>This manual covers the functions, data structures, and internal operations used for MPX Module R3.</p>
+
+<p>R3 adds process dispatching and cooperative multitasking to the process management system developed in R2. In R2, processes could be created, stored in queues, and managed through commands, but they did not execute any code.</p>
+
+<p>R3 allows processes to execute, give up the CPU, resume where they stopped, and terminate. It introduces context switching, an interrupt service routine, and a dispatcher that selects the next process to run.</p>
+
+<p>The main components are:</p>
+
+<ul>
+<li><code>include/mpx/pcb.h</code> — Defines the PCB structures, process information, and CPU execution context.</li>
+<li><code>kernel/pcb.c</code> — Manages PCBs, stacks, and process queues.</li>
+<li><code>kernel/sys_call_isr.s</code> — Handles the system call interrupt in assembly.</li>
+<li><code>kernel/sys_call.c</code> — Implements the dispatching logic.</li>
+<li><code>user/command_handler.c</code> — Adds commands for loading and executing processes.</li>
+<li><code>user/core.c</code> — Provides the R3 test process functions.</li>
+</ul>
+
+<p>R3 builds on the existing R1 and R2 modules. The serial I/O, real-time clock, and original process management commands continue to be used.</p>
+
+<hr>
+
+<h2>2. Data Structures</h2>
+
+<h3>2.1 <code>struct pcb</code> — <code>include/mpx/pcb.h</code></h3>
+
+<p>Each process is represented by a Process Control Block (PCB).</p>
+
+<p>The PCB stores the information needed to identify, manage, and execute a process.</p>
+
+<p>The important fields include:</p>
+
+<ul>
+<li><code>name</code> — Unique process name, up to 8 characters.</li>
+<li><code>class</code> — User or System process.</li>
+<li><code>priority</code> — Process priority from 0 to 9.</li>
+<li><code>state</code> — READY, RUNNING, or BLOCKED.</li>
+<li><code>suspended</code> — Indicates whether the process is suspended.</li>
+<li><code>stack</code> — Base address of the process stack.</li>
+<li><code>stack_pointer</code> — Saved stack position used when restoring execution.</li>
+<li><code>prev</code> — Previous PCB in a queue.</li>
+<li><code>next</code> — Next PCB in a queue.</li>
+<li><code>queued</code> — Indicates whether the PCB is currently in a queue.</li>
+</ul>
+
+<p>R3 uses the PCB's stack information to save and restore a process's execution context.</p>
+
+<p>When a process gives up the CPU, its saved stack pointer allows the dispatcher to resume that process later.</p>
+
+<h3>2.2 Process State Constants</h3>
+
+<p>The process states remain:</p>
+
+<ul>
+<li><code>READY</code> — The process is available for execution.</li>
+<li><code>RUNNING</code> — The process currently has the CPU.</li>
+<li><code>BLOCKED</code> — The process cannot execute until it is unblocked.</li>
+</ul>
+
+<p>Unlike R2, R3 actively uses the RUNNING state because processes can now execute.</p>
+
+<h3>2.3 Suspended Status Constants</h3>
+
+<ul>
+<li><code>NOT_SUSPENDED</code> — The process is eligible for dispatch if it is Ready.</li>
+<li><code>SUSPENDED</code> — The process cannot execute until it is resumed.</li>
+</ul>
+
+<p>Suspension is separate from the execution state.</p>
+
+<p>A process can be Ready and suspended at the same time.</p>
+
+<h3>2.4 <code>struct context</code> — <code>include/mpx/pcb.h</code></h3>
+
+<p>R3 introduces a context structure to store the CPU register values needed to restore a process.</p>
+
+<p>The context includes:</p>
+
+<ul>
+<li>General-purpose registers: EAX, EBX, ECX, EDX, ESI, EDI, and EBP.</li>
+<li>Stack pointer: ESP.</li>
+<li>Instruction pointer: EIP.</li>
+<li>Status register: EFLAGS.</li>
+<li>Segment registers: CS, DS, ES, FS, GS, and SS.</li>
+</ul>
+
+<p>These values represent the CPU state associated with a process.</p>
+
+<p>When the operating system switches processes, it saves the current context and restores the saved context of the next process.</p>
+
+<h3>2.5 Initial Process Context</h3>
+
+<p>Every new executable process needs an initial context placed on its stack.</p>
+
+<p>The R3 initialization requirements are:</p>
+
+<ul>
+<li>CS = <code>0x08</code>.</li>
+<li>DS, ES, FS, GS, and SS = <code>0x10</code>.</li>
+<li>EIP = Address of the process function.</li>
+<li>EFLAGS = <code>0x0202</code>.</li>
+<li>EBP = Bottom of the allocated PCB stack.</li>
+<li>ESP = Top of the allocated PCB stack.</li>
+<li>Remaining general-purpose registers = <code>0</code>.</li>
+</ul>
+
+<p>The saved stack pointer must be positioned so the interrupt handler can restore the context correctly.</p>
+
+<p>This allows the dispatcher to start a process as though its context had already been saved.</p>
+
+<hr>
+
+<h2>3. PCB Subsystem — <code>kernel/pcb.c</code></h2>
+
+<p>R3 continues using the PCB subsystem created in R2.</p>
+
+<p>The subsystem is responsible for allocating PCBs, initializing them, placing them in queues, and removing them when needed.</p>
+
+<h3>3.1 Process Queues</h3>
+
+<p>The four queues remain:</p>
+
+<ul>
+<li>Ready queue.</li>
+<li>Blocked queue.</li>
+<li>Suspended Ready queue.</li>
+<li>Suspended Blocked queue.</li>
+</ul>
+
+<p>The Ready queue is organized by priority, with lower priority numbers appearing first.</p>
+
+<p>Processes with the same priority are placed in FIFO order.</p>
+
+<p>Blocked and suspended processes are not eligible for execution.</p>
+
+<p>The dispatcher selects an eligible process from the Ready queue.</p>
+
+<h3>3.2 <code>pcb_allocate()</code></h3>
+
+<pre><code>struct pcb *pcb_allocate(void);</code></pre>
+
+<p><strong>Purpose:</strong> Allocates memory for a PCB and its process stack.</p>
+
+<p><strong>Parameters:</strong> None.</p>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li>Pointer to the allocated PCB on success.</li>
+<li><code>NULL</code> if allocation fails.</li>
+</ul>
+
+<p>The function initializes the PCB fields and allocates memory for the stack.</p>
+
+<p>R3 requires enough stack space to hold the process context in addition to its normal execution data.</p>
+
+<h3>3.3 <code>pcb_setup()</code></h3>
+
+<pre><code>struct pcb *pcb_setup(const char *name, int class, int priority);</code></pre>
+
+<p><strong>Purpose:</strong> Creates and initializes a PCB with the given process information.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>name</code> — Unique process name.</li>
+<li><code>class</code> — User or System process.</li>
+<li><code>priority</code> — Priority between 0 and 9.</li>
+</ul>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li>Pointer to the initialized PCB.</li>
+<li><code>NULL</code> if validation or allocation fails.</li>
+</ul>
+
+<p>The function validates the parameters, allocates a PCB, and initializes the process information.</p>
+
+<p>An executable R3 process also requires an initialized execution context before it can be dispatched.</p>
+
+<p>The caller places the completed PCB into the appropriate process queue.</p>
+
+<h3>3.4 <code>pcb_find()</code></h3>
+
+<pre><code>struct pcb *pcb_find(const char *name);</code></pre>
+
+<p><strong>Purpose:</strong> Searches the process queues for a PCB with the specified name.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>name</code> — Process name to search for.</li>
+</ul>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li>Pointer to the matching PCB.</li>
+<li><code>NULL</code> if the PCB cannot be found.</li>
+</ul>
+
+<p>R3 uses this function when performing process management operations.</p>
+
+<h3>3.5 <code>pcb_insert()</code></h3>
+
+<pre><code>void pcb_insert(struct pcb *pcb);</code></pre>
+
+<p><strong>Purpose:</strong> Inserts a PCB into the queue matching its state and suspended status.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>pcb</code> — PCB to insert.</li>
+</ul>
+
+<p><strong>Return:</strong> None.</p>
+
+<p>Ready processes are inserted according to priority.</p>
+
+<p>When a running process yields, the dispatcher can return it to the Ready queue through this function.</p>
+
+<h3>3.6 <code>pcb_remove()</code></h3>
+
+<pre><code>int pcb_remove(struct pcb *pcb);</code></pre>
+
+<p><strong>Purpose:</strong> Removes a PCB from its current queue.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>pcb</code> — PCB to remove.</li>
+</ul>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li><code>0</code> — Success.</li>
+<li><code>-1</code> — Removal failed.</li>
+</ul>
+
+<p>The dispatcher uses queue removal when selecting the next process to execute.</p>
+
+<p>Removing the PCB ensures that a running process is not simultaneously stored in the Ready queue.</p>
+
+<h3>3.7 <code>pcb_free()</code></h3>
+
+<pre><code>int pcb_free(struct pcb *pcb);</code></pre>
+
+<p><strong>Purpose:</strong> Releases the resources belonging to a PCB.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>pcb</code> — PCB to free.</li>
+</ul>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li><code>0</code> — Resources freed successfully.</li>
+<li><code>-1</code> — Invalid PCB or memory-release failure.</li>
+</ul>
+
+<p>When a process exits, its PCB is removed from process management and the kernel attempts to release its resources.</p>
+
+<p>R3 still uses the memory-management interfaces from the earlier modules. Full heap management is introduced in R5.</p>
+
+<hr>
+
+<h2>4. System Call Interrupt — <code>kernel/sys_call_isr.s</code></h2>
+
+<p>R3 introduces an assembly interrupt handler for process context switching.</p>
+
+<h3>4.1 <code>sys_call_isr</code></h3>
+
+<p><strong>Purpose:</strong> Saves the current CPU context, calls the C dispatcher, and restores the context of the selected process.</p>
+
+<p>The interrupt handler is invoked through the system call interrupt.</p>
+
+<p>The main operations are:</p>
+
+<ol>
+<li>The CPU automatically saves EFLAGS, CS, and EIP when the interrupt occurs.</li>
+<li>The interrupt handler saves the remaining required registers.</li>
+<li>The handler passes a pointer to the saved context to the C dispatcher.</li>
+<li>The dispatcher selects which process should execute next.</li>
+<li>The handler updates the stack pointer using the context returned by the dispatcher.</li>
+<li>The saved registers are restored.</li>
+<li>The handler returns using <code>iret</code>.</li>
+</ol>
+
+<p>The <code>iret</code> instruction is required because it restores the execution state saved by the interrupt.</p>
+
+<p>A normal <code>ret</code> instruction would not restore the complete interrupt return state.</p>
+
+<h3>4.2 Assembly Instructions</h3>
+
+<p>The assembly implementation uses instructions associated with context saving and restoration.</p>
+
+<p>Important instructions include:</p>
+
+<ul>
+<li><code>push</code> — Places a register or value on the stack.</li>
+<li><code>pop</code> — Removes a saved value from the stack.</li>
+<li><code>pushad</code> — Saves the general-purpose registers.</li>
+<li><code>popad</code> — Restores the general-purpose registers.</li>
+<li><code>mov</code> — Copies register or memory values.</li>
+<li><code>call</code> — Calls the C dispatching function.</li>
+<li><code>iret</code> — Returns from the interrupt and restores interrupted execution.</li>
+</ul>
+
+<p>The order of saving and restoring registers must match the context structure.</p>
+
+<p>An incorrect register order can cause invalid execution or a system crash.</p>
+
+<hr>
+
+<h2>5. Dispatcher — <code>kernel/sys_call.c</code></h2>
+
+<p>The dispatcher is responsible for switching between processes.</p>
+
+<p>It works with the interrupt handler, PCBs, and Ready queue.</p>
+
+<h3>5.1 <code>sys_call()</code></h3>
+
+<pre><code>struct context *sys_call(struct context *current_context);</code></pre>
+
+<p><strong>Purpose:</strong> Handles system call operations and chooses which process context should execute.</p>
+
+<p><strong>Parameters:</strong></p>
+
+<ul>
+<li><code>current_context</code> — Pointer to the CPU context saved when the interrupt occurred.</li>
+</ul>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li>Pointer to the context that should be restored by the interrupt handler.</li>
+</ul>
+
+<p>The dispatcher supports two main operations:</p>
+
+<ul>
+<li><code>IDLE</code> — Give up the CPU.</li>
+<li><code>EXIT</code> — Terminate the current process.</li>
+</ul>
+
+<p>The operation code is passed through the EAX register and can be accessed through the saved context.</p>
+
+<p>The dispatcher maintains information about the currently running process.</p>
+
+<p>It also needs to preserve the original execution context so control can return to the kernel or command handler when no processes remain.</p>
+
+<h3>5.2 <code>IDLE</code> Operation</h3>
+
+<p>A process calls:</p>
+
+<pre><code>sys_req(IDLE);</code></pre>
+
+<p><strong>Purpose:</strong> Voluntarily gives up the CPU so another process can execute.</p>
+
+<p>The dispatcher performs the following operations:</p>
+
+<ol>
+<li>Checks the Ready queue for an eligible process.</li>
+<li>Selects the next Ready, non-suspended PCB.</li>
+<li>Saves the current process context.</li>
+<li>Moves the current process back to the Ready queue when appropriate.</li>
+<li>Marks the selected process as Running.</li>
+<li>Returns the selected process's saved context.</li>
+</ol>
+
+<p>If there are no other eligible processes, execution continues without switching to a different process.</p>
+
+<p>The <code>IDLE</code> operation returns <code>0</code> to the requesting process.</p>
+
+<p>This operation provides cooperative multitasking.</p>
+
+<h3>5.3 <code>EXIT</code> Operation</h3>
+
+<p>A process calls:</p>
+
+<pre><code>sys_req(EXIT);</code></pre>
+
+<p><strong>Purpose:</strong> Terminates the current process and transfers execution to another process or the original context.</p>
+
+<p>The dispatcher:</p>
+
+<ol>
+<li>Identifies the currently running process.</li>
+<li>Removes it from active process management.</li>
+<li>Attempts to release the PCB resources.</li>
+<li>Selects the next eligible process.</li>
+<li>Returns the selected context.</li>
+</ol>
+
+<p>If no eligible processes remain, the dispatcher returns the original saved context.</p>
+
+<p>Unlike <code>IDLE</code>, an exiting process does not return to the Ready queue.</p>
+
+<h3>5.4 Current Process Pointer</h3>
+
+<p>The dispatcher maintains a pointer to the currently running PCB.</p>
+
+<p>This pointer is initially <code>NULL</code>.</p>
+
+<p>When a process is selected for execution, it becomes the current process.</p>
+
+<p>When the process yields, the dispatcher saves its context and makes it eligible for scheduling again.</p>
+
+<p>When the process exits, it is removed from active process management.</p>
+
+<h3>5.5 Original Context</h3>
+
+<p>R3 saves the original execution context when dispatching begins.</p>
+
+<p>This context allows the system to return to the command handler after the loaded processes finish.</p>
+
+<p>The original context is saved before the first process begins executing.</p>
+
+<p>When no eligible processes remain, the dispatcher can restore it.</p>
+
+<p>This is why the R3 command prompt reappears after all five test processes have terminated.</p>
+
+<h3>5.6 Invalid Operations</h3>
+
+<p>The R3 dispatcher supports <code>IDLE</code> and <code>EXIT</code>.</p>
+
+<p>If another operation code reaches the dispatcher, it does not switch to a different process and returns an error value of <code>-1</code>.</p>
+
+<p>This prevents unsupported operations from causing unintended process switching.</p>
+
+<hr>
+
+<h2>6. Process Initialization and R3 Test Processes</h2>
+
+<p>R3 provides five test process functions through <code>&lt;processes.h&gt;</code>.</p>
+
+<p>The process names are:</p>
+
+<pre><code>proc1
+proc2
+proc3
+proc4
+proc5</code></pre>
+
+<p>Each process executes a function that prints messages and uses system requests to give up the CPU or exit.</p>
+
+<h3>6.1 Loading a Process</h3>
+
+<p>To load an executable process, the system:</p>
+
+<ol>
+<li>Creates a PCB using the PCB subsystem.</li>
+<li>Allocates and prepares its stack.</li>
+<li>Initializes the process context.</li>
+<li>Sets the instruction pointer to the process function.</li>
+<li>Sets its initial state to Ready.</li>
+<li>Places the PCB into the correct Ready queue.</li>
+</ol>
+
+<p>The dispatcher can then select the process for execution.</p>
+
+<h3>6.2 Initial Instruction Pointer</h3>
+
+<p>The EIP register holds the instruction address where execution should begin or resume.</p>
+
+<p>For a new process, EIP must point to the process function.</p>
+
+<p>When the dispatcher restores the process context, the CPU begins executing that function.</p>
+
+<h3>6.3 Process Stack</h3>
+
+<p>Each process has its own stack.</p>
+
+<p>The stack stores function call information, local data, and the saved execution context.</p>
+
+<p>The PCB's stack pointer identifies the context that should be restored when the process runs.</p>
+
+<p>After a process yields, its stack pointer is updated so it can continue execution later.</p>
+
+<h3>6.4 R3 Test Process Execution</h3>
+
+<p>The R3 test processes use cooperative multitasking.</p>
+
+<p>A process prints an execution message, voluntarily gives up the CPU through <code>IDLE</code>, and eventually finishes through <code>EXIT</code>.</p>
+
+<p>The dispatcher rotates through the eligible processes according to queue ordering.</p>
+
+<p>The R3 testing output demonstrated processes executing several times before terminating.</p>
+
+<hr>
+
+<h2>7. Command Handler — <code>user/command_handler.c</code></h2>
+
+<p>R3 extends the command handler developed in R1 and R2.</p>
+
+<p>The command handler allows the user to load test processes and start the dispatcher.</p>
+
+<h3>7.1 <code>command_handler()</code></h3>
+
+<pre><code>void command_handler(void);</code></pre>
+
+<p><strong>Purpose:</strong> Runs the main MPX command interface.</p>
+
+<p><strong>Parameters:</strong> None.</p>
+
+<p><strong>Return:</strong> Returns after shutdown is confirmed.</p>
+
+<p>The command handler displays the prompt, reads user input, identifies commands, and calls the appropriate command functions.</p>
+
+<p>R3 adds process loading and execution commands while retaining the process management commands from R2.</p>
+
+<p>The original <code>create</code> command is disabled because R3 processes require a valid execution context.</p>
+
+<h3>7.2 <code>loadr3</code> Command</h3>
+
+<p><strong>Purpose:</strong> Loads all five R3 test processes.</p>
+
+<p>Usage:</p>
+
+<pre><code>loadr3</code></pre>
+
+<p>The command creates PCBs for <code>proc1</code> through <code>proc5</code>, initializes their execution contexts, and places them in the Ready queue.</p>
+
+<p>The processes are not suspended.</p>
+
+<p>Successful output:</p>
+
+<pre><code>5 R3 process(es) loaded.</code></pre>
+
+<p>The processes remain ready until the command handler yields.</p>
+
+<h3>7.3 <code>loadr3 suspended</code> Command</h3>
+
+<p><strong>Purpose:</strong> Loads the five R3 test processes in the suspended state.</p>
+
+<p>Usage:</p>
+
+<pre><code>loadr3 suspended</code></pre>
+
+<p>The command initializes the same processes but places them in the suspended Ready queue.</p>
+
+<p>Successful output:</p>
+
+<pre><code>5 R3 process(es) loaded as suspended.</code></pre>
+
+<p>The dispatcher does not execute these processes until they are resumed.</p>
+
+<h3>7.4 <code>load</code> Command</h3>
+
+<p><strong>Purpose:</strong> Loads one R3 test process.</p>
+
+<p>Usage:</p>
+
+<pre><code>load &lt;name&gt;</code></pre>
+
+<p>The accepted names are <code>proc1</code>, <code>proc2</code>, <code>proc3</code>, <code>proc4</code>, and <code>proc5</code>.</p>
+
+<p>Example:</p>
+
+<pre><code>load proc1</code></pre>
+
+<p>Successful output:</p>
+
+<pre><code>proc1 loaded.</code></pre>
+
+<p>This command creates only the requested process rather than loading all five.</p>
+
+<h3>7.5 <code>yield</code> Command</h3>
+
+<p><strong>Purpose:</strong> Transfers control from the command handler to the dispatcher.</p>
+
+<p>Usage:</p>
+
+<pre><code>yield</code></pre>
+
+<p>The command issues:</p>
+
+<pre><code>sys_req(IDLE);</code></pre>
+
+<p>The dispatcher begins executing ready, non-suspended processes.</p>
+
+<p>When the test processes finish, execution returns to the command handler.</p>
+
+<p>The <code>yield</code> command can also be used when no processes are ready. In that case, the command handler continues normally.</p>
+
+<h3>7.6 <code>resume all</code> Command</h3>
+
+<p><strong>Purpose:</strong> Resumes all suspended processes.</p>
+
+<p>Usage:</p>
+
+<pre><code>resume all</code></pre>
+
+<p>The command searches the suspended process queues and changes suspended PCBs to the non-suspended state.</p>
+
+<p>The processes retain their Ready or Blocked states.</p>
+
+<p>Example:</p>
+
+<pre><code>5 PCB(s) resumed.</code></pre>
+
+<p>Ready processes become eligible for dispatch.</p>
+
+<p>Blocked processes must still be unblocked before executing.</p>
+
+<h3>7.7 Carried-Over Commands</h3>
+
+<p>R3 retains the following process management commands from R2:</p>
+
+<ul>
+<li><code>delete</code> — Removes a user PCB.</li>
+<li><code>block</code> — Changes a process to Blocked.</li>
+<li><code>unblock</code> — Returns a blocked process to Ready.</li>
+<li><code>suspend</code> — Suspends a process.</li>
+<li><code>resume</code> — Resumes one process.</li>
+<li><code>set priority</code> — Changes a user process's priority.</li>
+<li><code>show pcb</code> — Displays one PCB.</li>
+<li><code>show ready</code> — Displays Ready processes.</li>
+<li><code>show blocked</code> — Displays Blocked processes.</li>
+<li><code>show all</code> — Displays all processes.</li>
+</ul>
+
+<p>The date, time, help, version, and shutdown commands also remain available.</p>
+
+<h3>7.8 <code>version</code> and <code>help</code></h3>
+
+<p>The version string is updated to:</p>
+
+<pre><code>R3 1.0</code></pre>
+
+<p>The help system includes the new R3 commands and removes the obsolete <code>create</code> command.</p>
+
+<hr>
+
+<h2>8. External MPX Interfaces</h2>
+
+<p>R3 uses several existing MPX interfaces.</p>
+
+<h3>8.1 <code>sys_req()</code></h3>
+
+<p>Declared through the MPX system request interface.</p>
+
+<p>The important R3 operations are:</p>
+
+<pre><code>sys_req(IDLE);
+sys_req(EXIT);</code></pre>
+
+<p><code>IDLE</code> gives up the CPU.</p>
+
+<p><code>EXIT</code> terminates the running process.</p>
+
+<p>These operations invoke the system call mechanism used by the dispatcher.</p>
+
+<h3>8.2 <code>sys_alloc_mem()</code></h3>
+
+<pre><code>void *sys_alloc_mem(size_t size);</code></pre>
+
+<p><strong>Purpose:</strong> Allocates memory for PCBs and process stacks.</p>
+
+<p><strong>Return:</strong></p>
+
+<ul>
+<li>Pointer to allocated memory.</li>
+<li><code>NULL</code> on allocation failure.</li>
+</ul>
+
+<p>R3 continues using the memory allocation interface established in the earlier modules.</p>
+
+<h3>8.3 <code>sys_free_mem()</code></h3>
+
+<pre><code>int sys_free_mem(void *ptr);</code></pre>
+
+<p><strong>Purpose:</strong> Attempts to release allocated memory.</p>
+
+<p>Full heap management is introduced in R5, so memory release is limited in R3.</p>
+
+<p>Removing a terminated process from scheduling is separate from successfully reclaiming its memory.</p>
+
+<h3>8.4 String Functions</h3>
+
+<p>R3 continues using functions from the MPX string library, including:</p>
+
+<ul>
+<li><code>memset()</code> — Initializes memory.</li>
+<li><code>strlen()</code> — Checks process name length.</li>
+<li><code>strcmp()</code> — Compares process names.</li>
+</ul>
+
+<p>These functions support PCB initialization and command processing.</p>
+
+<h3>8.5 Serial I/O</h3>
+
+<p>The command handler continues using <code>sys_req()</code> for serial input and output through COM1.</p>
+
+<p>The R3 test processes also produce output that can be viewed through the MPX interface.</p>
+
+<hr>
+
+<h2>9. Error Handling</h2>
+
+<p>R3 performs parameter validation and process-state checks before carrying out operations.</p>
+
+<h3>9.1 PCB Allocation Errors</h3>
+
+<p>If PCB or stack allocation fails, the operation cannot create a valid process.</p>
+
+<p>Allocation functions return <code>NULL</code> on failure.</p>
+
+<p>The command handler should report the loading error instead of inserting an invalid PCB into the queues.</p>
+
+<h3>9.2 Duplicate Processes</h3>
+
+<p>Each process name must be unique.</p>
+
+<p>If a process with the requested name is already loaded, the system must not create another PCB with the same name.</p>
+
+<p>This prevents duplicate process identities.</p>
+
+<h3>9.3 Invalid Process Names</h3>
+
+<p>The R3 <code>load</code> command accepts only the available test process names.</p>
+
+<p>Invalid names cannot be mapped to an executable R3 test function.</p>
+
+<p>The command must reject unsupported process names.</p>
+
+<h3>9.4 Invalid Process State</h3>
+
+<p>The dispatcher must not select a Blocked or Suspended process.</p>
+
+<p>Only processes that are Ready and not suspended are eligible for execution.</p>
+
+<p>The process management commands retain the R2 state-validation checks.</p>
+
+<h3>9.5 Queue Consistency</h3>
+
+<p>A PCB must not be stored in more than one queue at the same time.</p>
+
+<p>The PCB subsystem uses queue operations and the <code>queued</code> field to prevent duplicate insertion.</p>
+
+<p>A process is removed from its queue before becoming Running.</p>
+
+<p>When a process yields, it is returned to the Ready queue as appropriate.</p>
+
+<p>When a process exits, it is not placed back into a queue.</p>
+
+<h3>9.6 Context Switching Errors</h3>
+
+<p>Context switching depends on correct register values and stack addresses.</p>
+
+<p>Possible implementation errors include:</p>
+
+<ul>
+<li>Incorrect saved register order.</li>
+<li>Invalid stack pointers.</li>
+<li>Incorrect initial instruction pointers.</li>
+<li>Restoring the wrong process context.</li>
+<li>Failing to preserve the original execution context.</li>
+</ul>
+
+<p>These problems may cause incorrect execution or a crash.</p>
+
+<p>The interrupt handler and dispatcher must use the same context structure layout.</p>
+
+<h3>9.7 Unsupported System Calls</h3>
+
+<p>The R3 dispatcher handles <code>IDLE</code> and <code>EXIT</code>.</p>
+
+<p>Unsupported operation codes must not trigger a process switch and should return <code>-1</code>.</p>
+
+<hr>
+
+<h2>10. Testing and Verification</h2>
+
+<p>R3 was compiled and tested independently from R4 using the R3 source version.</p>
+
+<h3>10.1 Compilation and Startup</h3>
+
+<p>The project was built using:</p>
+
+<pre><code>make clean
+make</code></pre>
+
+<p>MPX was started using:</p>
+
+<pre><code>./mpx.sh</code></pre>
+
+<p>The system displayed:</p>
+
+<pre><code>Welcome to MPX R3 1.0. Type "help" for a list of commands.
+
+MPX&gt;</code></pre>
+
+<p>This confirmed successful startup of the standalone R3 system.</p>
+
+<h3>10.2 Process Loading</h3>
+
+<p>The following command was used:</p>
+
+<pre><code>loadr3</code></pre>
+
+<p>Output:</p>
+
+<pre><code>5 R3 process(es) loaded.</code></pre>
+
+<p>This confirmed that all five R3 processes could be loaded.</p>
+
+<h3>10.3 Dispatching Test</h3>
+
+<p>The dispatcher was started with:</p>
+
+<pre><code>yield</code></pre>
+
+<p>The test produced:</p>
+
+<pre><code>dispatched proc1
+dispatched proc2
+dispatched proc3
+dispatched proc4
+dispatched proc5
+exiting proc1
+dispatched proc2
+dispatched proc3
+dispatched proc4
+dispatched proc5
+exiting proc2
+dispatched proc3
+dispatched proc4
+dispatched proc5
+exiting proc3
+dispatched proc4
+dispatched proc5
+exiting proc4
+dispatched proc5
+exiting proc5</code></pre>
+
+<p>This demonstrated that all five processes executed, yielded the CPU, resumed, and eventually terminated.</p>
+
+<p>The output contained 15 dispatch messages, exceeding the requirement to demonstrate at least four dispatches.</p>
+
+<h3>10.4 Return to Command Handler</h3>
+
+<p>After the five processes terminated, the MPX command prompt returned.</p>
+
+<p>Additional <code>yield</code> commands did not cause a crash or restart completed processes.</p>
+
+<p>This demonstrated that the system could return to its original command handler context after process execution finished.</p>
+
+<h3>10.5 Suspended Processes</h3>
+
+<p>The R3 process loading system also provides a suspended loading option.</p>
+
+<p>The command:</p>
+
+<pre><code>loadr3 suspended</code></pre>
+
+<p>loads all five test processes as suspended.</p>
+
+<p>The <code>resume all</code> command removes suspension so Ready processes can execute.</p>
+
+<p>Suspension and resumption behavior was observed during integration testing in the R4 build.</p>
+
+<h3>10.6 Test Summary</h3>
+
+<p>The standalone R3 dispatcher successfully demonstrated:</p>
+
+<ul>
+<li>Loading all five test processes.</li>
+<li>More than four process dispatches.</li>
+<li>Cooperative multitasking.</li>
+<li>Process context preservation across execution.</li>
+<li>Process termination.</li>
+<li>Returning control to the command handler.</li>
+</ul>
+
+<p>These tests provide evidence that the main R3 dispatching requirements are functioning.</p>
+
+<hr>
+
+<h2>11. Differences Between R2 and R3</h2>
+
+<p>R2 introduced process management, but processes did not execute code.</p>
+
+<p>R3 extends that design by implementing execution contexts and a dispatcher.</p>
+
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>R2</th>
+<th>R3</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>PCB allocation</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Process queues</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Process priorities</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Suspend and resume</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Arbitrary PCB creation command</td><td>Yes</td><td>Removed</td></tr>
+<tr><td>Load executable test processes</td><td>No</td><td>Yes</td></tr>
+<tr><td>CPU context structure</td><td>No</td><td>Yes</td></tr>
+<tr><td>Assembly system call ISR</td><td>No</td><td>Yes</td></tr>
+<tr><td>Process dispatching</td><td>No</td><td>Yes</td></tr>
+<tr><td>Cooperative multitasking</td><td>No</td><td>Yes</td></tr>
+<tr><td><code>IDLE</code> process yielding</td><td>No</td><td>Yes</td></tr>
+<tr><td><code>EXIT</code> process termination</td><td>No</td><td>Yes</td></tr>
+<tr><td>Saved execution context</td><td>No</td><td>Yes</td></tr>
+</tbody>
+</table>
+
+<p>R3 provides the dispatching foundation used in R4, where the command handler and system idle process are also scheduled through the same mechanism.</p>
+
+<h2>R3 Implementation Details (Source-Verified)</h2>
+
+<h3>Dispatcher Helpers</h3>
+
+<p><code>next_ready()</code> obtains the first PCB from <code>pcb_ready_head()</code>.</p>
+
+<p>It removes that PCB using <code>pcb_remove()</code> and returns it.</p>
+
+<p>If there is no eligible PCB or removal fails, it returns <code>NULL</code>.</p>
+
+<p><code>dispatch(struct pcb *next)</code> sets the selected process state to <code>RUNNING</code>, updates <code>current_process</code>, and returns its saved <code>stack_pointer</code> as a <code>struct context *</code>.</p>
+
+<h3>IDLE Behavior</h3>
+
+<p><code>sys_call()</code> saves the current process's stack pointer, sets its state to <code>READY</code>, and reinserts it into the queue when another eligible process is available. It then dispatches the selected PCB.</p>
+
+<p>If no eligible process exists, the current context continues.</p>
+
+<h3>EXIT Behavior</h3>
+
+<p>When a running process exits, <code>sys_call()</code> calls <code>pcb_free()</code>, clears <code>current_process</code>, and selects the next ready PCB.</p>
+
+<p>Memory reclamation remains limited until R5, as documented in the source code. If no ready PCB exists, the dispatcher restores <code>original_context</code>.</p>
+
+<h3>Assembly Interrupt Handler</h3>
+
+<p><code>sys_call_isr.s</code> uses <code>pushad</code> and <code>popad</code> for general-purpose register preservation and separately saves/restores the segment registers. It calls <code>sys_call()</code>, loads the returned context pointer into ESP, and returns using <code>iret</code>.</p>
+
+<h3>Context Structure Location</h3>
+
+<p>The CPU context structure is defined in:</p>
+
+<p><code>include/mpx/pcb.h</code></p>
+
+</body>
+</html>
