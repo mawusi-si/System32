@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MPX R4 — User Manual</title><style>
+:root{color-scheme:light;--ink:#172536;--soft:#52647a;--line:#d9e0e8;--accent:#185f9a;--bg:#f6f8fb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.layout{max-width:1220px;display:grid;grid-template-columns:286px minmax(0,1fr);gap:28px;margin:30px auto;padding:0 24px}
+.sidebar{align-self:start;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.sidebar h2{font-size:1.08rem;margin:0 0 12px}.sidebar ol{list-style:none;padding:0;margin:0}.sidebar li{margin:4px 0}.sidebar .level-3{padding-left:17px;font-size:.88rem}.sidebar a{display:block;padding:3px 6px;border-radius:5px;text-decoration:none;color:var(--accent)}.sidebar a:hover{background:#eaf3fa;text-decoration:underline}
+main{background:white;border:1px solid var(--line);border-radius:12px;padding:40px 52px;min-width:0;box-shadow:0 3px 13px #1d37500b}
+h1{font-size:2.2rem;letter-spacing:-.025em;line-height:1.2;margin:0 0 24px}h2{font-size:1.55rem;border-bottom:1px solid var(--line);padding-bottom:8px;margin-top:43px}h3{font-size:1.16rem;margin-top:28px}h2,h3{scroll-margin-top:16px}p,li{max-width:85ch}a{color:var(--accent)}a:hover{text-decoration:none}
+pre{background:#112537;color:#f3f6fa;overflow-x:auto;border-radius:8px;padding:17px 20px;font-size:.91rem;line-height:1.5}code{font: .92em ui-monospace,SFMono-Regular,Consolas,monospace}p code,li code,td code{background:#f0f3f6;color:#163f66;padding:2px 5px;border-radius:4px}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:18px 0}th,td{padding:11px 13px;text-align:left;border:1px solid var(--line)}th{background:#eef3f8}tr:nth-child(even) td{background:#fafcfe}blockquote{margin:18px 0;border-left:4px solid var(--accent);padding:8px 18px;background:#f2f7fc}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+@media(max-width:850px){.layout{display:block;padding:0 12px;margin:12px auto}.sidebar{position:static;max-height:none;margin-bottom:16px}main{padding:23px 19px}}
+@media print{body{background:white}.layout{display:block;padding:0;margin:0}.sidebar{display:none}main{padding:0;border:0;box-shadow:none}h2,h3{break-after:avoid}pre{white-space:pre-wrap;color:black;background:#eee}a{color:inherit}}
+</style></head>
+<body><div class="layout"><nav class="sidebar" aria-label="Table of contents"><h2>Table of Contents</h2><ol><li class="level-2"><a href="#1-introduction">1. Introduction</a></li>
+<li class="level-2"><a href="#2-starting-and-exiting-mpx">2. Starting and Exiting MPX</a></li>
+<li class="level-3"><a href="#21-build-and-start">2.1 Build and start</a></li>
+<li class="level-3"><a href="#22-leaving-mpx">2.2 Leaving MPX</a></li>
+<li class="level-2"><a href="#3-understanding-processes-and-queues">3. Understanding Processes and Queues</a></li>
+<li class="level-3"><a href="#31-system-and-user-processes">3.1 System and user processes</a></li>
+<li class="level-3"><a href="#32-process-states">3.2 Process states</a></li>
+<li class="level-3"><a href="#33-the-four-pcb-queues">3.3 The four PCB queues</a></li>
+<li class="level-3"><a href="#34-cooperative-scheduling">3.4 Cooperative scheduling</a></li>
+<li class="level-2"><a href="#4-command-reference">4. Command Reference</a></li>
+<li class="level-2"><a href="#5-loading-and-managing-test-processes">5. Loading and Managing Test Processes</a></li>
+<li class="level-3"><a href="#51-load-all-five-demonstration-processes">5.1 Load all five demonstration processes</a></li>
+<li class="level-3"><a href="#52-load-the-processes-suspended">5.2 Load the processes suspended</a></li>
+<li class="level-3"><a href="#53-work-with-individual-processes">5.3 Work with individual processes</a></li>
+<li class="level-3"><a href="#54-change-priority-or-delete-a-process">5.4 Change priority or delete a process</a></li>
+<li class="level-3"><a href="#55-protected-system-processes">5.5 Protected system processes</a></li>
+<li class="level-2"><a href="#6-creating-and-using-alarms">6. Creating and Using Alarms</a></li>
+<li class="level-3"><a href="#61-alarm-command-format">6.1 Alarm command format</a></li>
+<li class="level-3"><a href="#62-check-the-mpx-clock-first">6.2 Check the MPX clock first</a></li>
+<li class="level-3"><a href="#63-multiple-independent-alarms">6.3 Multiple independent alarms</a></li>
+<li class="level-3"><a href="#64-immediate-alarms-for-testing">6.4 Immediate alarms for testing</a></li>
+<li class="level-3"><a href="#65-check-alarm-cleanup">6.5 Check alarm cleanup</a></li>
+<li class="level-3"><a href="#66-invalid-alarm-input">6.6 Invalid alarm input</a></li>
+<li class="level-2"><a href="#7-viewing-and-managing-pcb-queues">7. Viewing and Managing PCB Queues</a></li>
+<li class="level-3"><a href="#71-display-ready-queues">7.1 Display Ready queues</a></li>
+<li class="level-3"><a href="#72-display-blocked-queues">7.2 Display Blocked queues</a></li>
+<li class="level-3"><a href="#73-display-everything">7.3 Display everything</a></li>
+<li class="level-3"><a href="#74-inspect-an-individual-pcb">7.4 Inspect an individual PCB</a></li>
+<li class="level-2"><a href="#8-date-time-and-other-commands">8. Date, Time, and Other Commands</a></li>
+<li class="level-3"><a href="#81-read-and-set-time">8.1 Read and set time</a></li>
+<li class="level-3"><a href="#82-read-and-set-date">8.2 Read and set date</a></li>
+<li class="level-3"><a href="#83-get-assistance-and-version-details">8.3 Get assistance and version details</a></li>
+<li class="level-2"><a href="#9-shutdown-procedure">9. Shutdown Procedure</a></li>
+<li class="level-2"><a href="#10-troubleshooting-and-known-limitations">10. Troubleshooting and Known Limitations</a></li>
+<li class="level-2"><a href="#11-verification-examples">11. Verification Examples</a></li>
+<li class="level-3"><a href="#111-dispatcher-and-queues">11.1 Dispatcher and queues</a></li>
+<li class="level-3"><a href="#112-alarm-execution">11.2 Alarm execution</a></li>
+<li class="level-3"><a href="#113-suspension-and-resumption">11.3 Suspension and resumption</a></li>
+<li class="level-3"><a href="#114-system-process-protection">11.4 System-process protection</a></li>
+<li class="level-3"><a href="#115-clean-shutdown">11.5 Clean shutdown</a></li></ol></nav><main id="top"><h1 id="mpx-r4--user-manual">MPX R4 — User Manual</h1>
+<p><strong>Project:</strong> MPX Operating System<br />
+<strong>Module:</strong> R4 — System Processes and Alarms<br />
+<strong>Course:</strong> CS 450 — Operating Systems Structure<br />
+<strong>Version:</strong> R4 1.0<br />
+<strong>Date:</strong> October 21, 2026</p>
+<hr />
+<h2 id="1-introduction">1. Introduction</h2>
+<p>MPX is an educational operating system developed for CS 450. Module R4 extends the earlier process-control and dispatching features by running the command handler as a scheduled system process, introducing a dedicated idle process, and allowing users to create independent alarm processes.</p>
+<p>With R4, users can:</p>
+<ul>
+<li>Enter commands through the MPX command prompt while other processes are scheduled.</li>
+<li>Load the five demonstration processes (<code>proc1</code> through <code>proc5</code>).</li>
+<li>Inspect processes in the Ready, Blocked, Suspended Ready, and Suspended Blocked queues.</li>
+<li>Suspend, resume, block, unblock, and otherwise manage eligible user processes.</li>
+<li>Schedule independent alarms with messages containing spaces.</li>
+<li>View or adjust the real-time clock (RTC) date and time.</li>
+<li>Shut down MPX through a confirmation prompt.</li>
+</ul>
+<p><strong>What changed from R3:</strong> In R4, the command handler (<code>comhand</code>) is a scheduled system process rather than simply the caller to which control returns after testing. The idle process runs when it is selected by the scheduler. The R4 command loop yields automatically; users no longer need a separate <code>yield</code> command.</p>
+<h2 id="2-starting-and-exiting-mpx">2. Starting and Exiting MPX</h2>
+<h3 id="21-build-and-start">2.1 Build and start</h3>
+<p>From the project's root directory in the <strong>Mac terminal</strong>, use:</p>
+<pre><code class="language-bash">make
+./mpx.sh
+</code></pre>
+<p><code>make</code> compiles the project. Run <code>./mpx.sh</code> only after the build succeeds. The script starts MPX in QEMU.</p>
+<p>A successful startup includes messages similar to:</p>
+<pre><code class="language-text">klogv: Initializing MPX modules...
+klogv: Starting Dispatcher...
+Welcome to MPX R4 1.0. Type &quot;help&quot; for a list of commands.
+IDLE PROCESS EXECUTING.
+
+MPX&gt;
+</code></pre>
+<p>Enter MPX commands at the <strong><code>MPX&gt;</code> prompt</strong>, not at the Mac terminal prompt. The operating system may print dispatch or idle-process messages between user commands.</p>
+<h3 id="22-leaving-mpx">2.2 Leaving MPX</h3>
+<p>Use <code>shutdown</code>, then confirm with <code>yes</code> (or <code>y</code>). A successful shutdown returns control to the Mac terminal. See <a href="#9-shutdown-procedure">Section 9</a>.</p>
+<h2 id="3-understanding-processes-and-queues">3. Understanding Processes and Queues</h2>
+<h3 id="31-system-and-user-processes">3.1 System and user processes</h3>
+<p>R4 starts two system processes:</p>
+<table>
+<thead>
+<tr>
+  <th>Process</th>
+  <th>Purpose</th>
+  <th style="text-align:right">Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>comhand</code></td>
+  <td>Reads commands and coordinates user interaction</td>
+  <td style="text-align:right">0</td>
+</tr>
+<tr>
+  <td><code>idle</code></td>
+  <td>Prints an idle message and yields when scheduled</td>
+  <td style="text-align:right">9</td>
+</tr>
+</tbody>
+</table>
+<p>R3 demonstration processes and alarm processes run as <strong>user processes</strong>. The five demonstration processes and newly created alarms were observed with priority <strong>1</strong>.</p>
+<p>The priority range is <strong>0–9</strong>; a lower number represents a higher scheduling priority in this MPX implementation. System processes are protected from commands that would block, suspend, delete, or change their priority.</p>
+<h3 id="32-process-states">3.2 Process states</h3>
+<ul>
+<li><strong>Running:</strong> The process currently using the CPU.</li>
+<li><strong>Ready:</strong> The process can run when the dispatcher selects it.</li>
+<li><strong>Blocked:</strong> The process is not eligible to run until it is unblocked.</li>
+<li><strong>Suspended:</strong> An additional condition that prevents dispatch, whether the process is otherwise Ready or Blocked.</li>
+</ul>
+<h3 id="33-the-four-pcb-queues">3.3 The four PCB queues</h3>
+<p>MPX maintains four distinct PCB queues:</p>
+<ol>
+<li><strong>Ready Queue</strong> — Ready and not suspended.</li>
+<li><strong>Blocked Queue</strong> — Blocked and not suspended.</li>
+<li><strong>Suspended Ready Queue</strong> — Ready but suspended.</li>
+<li><strong>Suspended Blocked Queue</strong> — Blocked and suspended.</li>
+</ol>
+<p><code>show all</code> also displays the <strong>currently running process separately</strong>. This display is not a fifth queue. Empty queues are labeled <strong><code>No processes.</code></strong></p>
+<h3 id="34-cooperative-scheduling">3.4 Cooperative scheduling</h3>
+<p>R4 processes yield through <code>sys_req(IDLE)</code> and finish through <code>sys_req(EXIT)</code>. After individual MPX commands, the command handler yields so another eligible process can run. For this reason, process output or alarm messages may appear between prompts and commands.</p>
+<h2 id="4-command-reference">4. Command Reference</h2>
+<p>Enter <code>help</code> to display the supported commands; enter <code>help &lt;command&gt;</code> for help on an individual command when available.</p>
+<table>
+<thead>
+<tr>
+  <th>Command</th>
+  <th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>help [command]</code></td>
+  <td>Display the command list or help for one command.</td>
+</tr>
+<tr>
+  <td><code>version</code></td>
+  <td>Display the MPX version and compilation date.</td>
+</tr>
+<tr>
+  <td><code>alarm hh:mm:ss &lt;message&gt;</code></td>
+  <td>Create an independent alarm process.</td>
+</tr>
+<tr>
+  <td><code>loadr3</code></td>
+  <td>Load <code>proc1</code>–<code>proc5</code> as Ready processes, if not already loaded.</td>
+</tr>
+<tr>
+  <td><code>loadr3 suspended</code></td>
+  <td>Load <code>proc1</code>–<code>proc5</code> into Suspended Ready, if not already loaded.</td>
+</tr>
+<tr>
+  <td><code>load &lt;name&gt;</code></td>
+  <td>Load one named R3 test process.</td>
+</tr>
+<tr>
+  <td><code>delete &lt;name&gt;</code></td>
+  <td>Delete an eligible PCB.</td>
+</tr>
+<tr>
+  <td><code>block &lt;name&gt;</code></td>
+  <td>Move an eligible process to a Blocked queue.</td>
+</tr>
+<tr>
+  <td><code>unblock &lt;name&gt;</code></td>
+  <td>Move an eligible blocked process to a Ready queue.</td>
+</tr>
+<tr>
+  <td><code>suspend &lt;name&gt;</code></td>
+  <td>Suspend an eligible process.</td>
+</tr>
+<tr>
+  <td><code>resume &lt;name&gt;</code></td>
+  <td>Resume one suspended process.</td>
+</tr>
+<tr>
+  <td><code>resume all</code></td>
+  <td>Resume all suspended PCBs.</td>
+</tr>
+<tr>
+  <td><code>set priority &lt;name&gt; &lt;prio&gt;</code></td>
+  <td>Set an eligible process priority between 0 and 9.</td>
+</tr>
+<tr>
+  <td><code>show pcb &lt;name&gt;</code></td>
+  <td>Display one named PCB.</td>
+</tr>
+<tr>
+  <td><code>show ready</code></td>
+  <td>Display Ready and Suspended Ready queues.</td>
+</tr>
+<tr>
+  <td><code>show blocked</code></td>
+  <td>Display Blocked and Suspended Blocked queues.</td>
+</tr>
+<tr>
+  <td><code>show all</code></td>
+  <td>Display the running process and all four queues.</td>
+</tr>
+<tr>
+  <td><code>get time</code></td>
+  <td>Display the current RTC time.</td>
+</tr>
+<tr>
+  <td><code>set time hh:mm:ss</code></td>
+  <td>Set the RTC time in 24-hour format.</td>
+</tr>
+<tr>
+  <td><code>get date</code></td>
+  <td>Display the current RTC date.</td>
+</tr>
+<tr>
+  <td><code>set date mm/dd/yy</code></td>
+  <td>Set the RTC date.</td>
+</tr>
+<tr>
+  <td><code>shutdown</code></td>
+  <td>Ask for confirmation, then shut down MPX.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Important:</strong> R4 does <strong>not</strong> list a separate <code>yield</code> command. Its command handler yields automatically.</p>
+<h2 id="5-loading-and-managing-test-processes">5. Loading and Managing Test Processes</h2>
+<h3 id="51-load-all-five-demonstration-processes">5.1 Load all five demonstration processes</h3>
+<p>At the MPX prompt, enter:</p>
+<pre><code class="language-text">loadr3
+show ready
+</code></pre>
+<p>Successful loading displays:</p>
+<pre><code class="language-text">5 R3 process(es) loaded.
+</code></pre>
+<p>The five processes are named <code>proc1</code>, <code>proc2</code>, <code>proc3</code>, <code>proc4</code>, and <code>proc5</code>. Because the command handler yields between commands, you may also see messages such as <code>dispatched proc1</code> or <code>exiting proc2</code>. The set and order of PCBs visible in <code>show ready</code> can change as processes execute.</p>
+<h3 id="52-load-the-processes-suspended">5.2 Load the processes suspended</h3>
+<pre><code class="language-text">loadr3 suspended
+show ready
+</code></pre>
+<p>Newly loaded processes should appear under <strong>SUSPENDED READY QUEUE</strong> with <code>Suspended: Yes</code>.</p>
+<p>To make those processes eligible to execute:</p>
+<pre><code class="language-text">resume all
+show ready
+</code></pre>
+<p>After resumption, the processes should appear in the <strong>READY QUEUE</strong> until they execute or exit.</p>
+<p><strong>Duplicate names:</strong> If <code>proc4</code> or another demonstration process is still loaded, repeating <code>loadr3</code> or <code>loadr3 suspended</code> can report that the process already exists. Only processes with available names are created. For a full clean demonstration, start from a fresh MPX session or wait until the original demonstration processes have exited.</p>
+<h3 id="53-work-with-individual-processes">5.3 Work with individual processes</h3>
+<p>The following commands operate on eligible user processes:</p>
+<pre><code class="language-text">load proc1
+show pcb proc1
+suspend proc1
+show ready
+resume proc1
+block proc1
+show blocked
+unblock proc1
+show ready
+</code></pre>
+<p><strong>Timing matters:</strong> The demonstration processes can execute and finish quickly. A command may fail if its target has already exited. Loading a process suspended is useful when you need time to inspect or change it before it runs.</p>
+<h3 id="54-change-priority-or-delete-a-process">5.4 Change priority or delete a process</h3>
+<p>Examples:</p>
+<pre><code class="language-text">set priority proc1 3
+show pcb proc1
+delete proc1
+</code></pre>
+<p>Valid priority values are <strong>0 through 9</strong>. These commands apply to eligible user processes; protected system processes cannot be modified this way.</p>
+<h3 id="55-protected-system-processes">5.5 Protected system processes</h3>
+<p>Commands such as the following should be rejected:</p>
+<pre><code class="language-text">block idle
+suspend idle
+delete idle
+set priority idle 1
+</code></pre>
+<p>The corresponding observed messages include:</p>
+<pre><code class="language-text">Error: system process cannot be blocked.
+Error: system processes cannot be suspended.
+Error: system processes cannot be deleted.
+Error: system process priority cannot be changed.
+</code></pre>
+<h2 id="6-creating-and-using-alarms">6. Creating and Using Alarms</h2>
+<h3 id="61-alarm-command-format">6.1 Alarm command format</h3>
+<pre><code class="language-text">alarm hh:mm:ss &lt;message&gt;
+</code></pre>
+<ul>
+<li><code>hh</code> is an hour from <code>00</code> to <code>23</code>.</li>
+<li><code>mm</code> and <code>ss</code> are minutes and seconds from <code>00</code> to <code>59</code>.</li>
+<li><code>&lt;message&gt;</code> is required and can contain spaces.</li>
+<li>The message must contain <strong>1–99 characters</strong> after leading spaces are skipped.</li>
+<li>Each successful alarm is created as its own user process, named <code>alarm000</code>, <code>alarm001</code>, and so forth, using an available name.</li>
+</ul>
+<h3 id="62-check-the-mpx-clock-first">6.2 Check the MPX clock first</h3>
+<pre><code class="language-text">get time
+</code></pre>
+<p>Choose an alarm time using the <strong>MPX RTC</strong>, which may differ from the time displayed on your Mac.</p>
+<p>For example, if MPX reports <code>18:10:00</code>, an alarm due later that evening could be created with:</p>
+<pre><code class="language-text">alarm 18:12:00 Review the project documentation
+</code></pre>
+<p>The alarm process periodically checks the RTC. When the current time reaches or passes its target, it displays its message and exits.</p>
+<h3 id="63-multiple-independent-alarms">6.3 Multiple independent alarms</h3>
+<p>You may create more than one alarm:</p>
+<pre><code class="language-text">alarm 18:15:00 First scheduled reminder
+alarm 18:16:00 Second scheduled reminder
+show all
+</code></pre>
+<p>Times in these examples are illustrative; choose times appropriate for the current RTC value.</p>
+<p>Each alarm has its own PCB and message. While waiting for its target time, an alarm uses <code>sys_req(IDLE)</code> to yield CPU execution. Other processes may run in between.</p>
+<h3 id="64-immediate-alarms-for-testing">6.4 Immediate alarms for testing</h3>
+<p>R4 treats an alarm time <strong>earlier than or equal to the current time</strong> as already due <strong>today</strong>. It does <strong>not</strong> schedule that time for tomorrow. For example, when the RTC is later than midnight, this test is eligible to trigger as soon as its alarm process runs:</p>
+<pre><code class="language-text">alarm 00:00:00 First alarm test message
+alarm 00:00:00 Second alarm test message
+</code></pre>
+<p>In the tested R4 session, the output included:</p>
+<pre><code class="language-text">Created alarm000.
+Created alarm001.
+Alarm at 18:03:35: First alarm test message
+Alarm at 18:04:18: Second alarm test message
+</code></pre>
+<p>The timestamp shows the <strong>actual trigger time</strong>, not the configured target. Alarm messages may arrive after intervening commands because the dispatcher must schedule the alarm processes.</p>
+<h3 id="65-check-alarm-cleanup">6.5 Check alarm cleanup</h3>
+<p>Use <code>show all</code> to observe alarm PCBs while they are waiting. After each alarm displays its message and exits, its PCB should no longer be present in the Ready queue.</p>
+<h3 id="66-invalid-alarm-input">6.6 Invalid alarm input</h3>
+<p>Examples of invalid inputs include:</p>
+<pre><code class="language-text">alarm 25:00:00 Invalid hour
+alarm 12:70:00 Invalid minute
+alarm 12:30:00
+alarm 12-30-00 Wrong separators
+</code></pre>
+<p>MPX reports an input-format, time-range, or missing-message error. No valid alarm should be created from these commands.</p>
+<h2 id="7-viewing-and-managing-pcb-queues">7. Viewing and Managing PCB Queues</h2>
+<h3 id="71-display-ready-queues">7.1 Display Ready queues</h3>
+<pre><code class="language-text">show ready
+</code></pre>
+<p>Shows both the ordinary Ready queue and the Suspended Ready queue.</p>
+<h3 id="72-display-blocked-queues">7.2 Display Blocked queues</h3>
+<pre><code class="language-text">show blocked
+</code></pre>
+<p>Shows both the ordinary Blocked queue and the Suspended Blocked queue.</p>
+<h3 id="73-display-everything">7.3 Display everything</h3>
+<pre><code class="language-text">show all
+</code></pre>
+<p>Example from a clean R4 session:</p>
+<pre><code class="language-text">========== RUNNING PROCESS ==========
+Name: comhand
+Class: System
+State: Running
+Suspended: No
+Priority: 0
+
+========== READY QUEUE ==========
+Name: idle
+Class: System
+State: Ready
+Suspended: No
+Priority: 9
+
+========== BLOCKED QUEUE ==========
+No processes.
+
+========== SUSPENDED READY QUEUE ==========
+No processes.
+
+========== SUSPENDED BLOCKED QUEUE ==========
+No processes.
+</code></pre>
+<p>The actual queue contents vary. <code>comhand</code> appears in the Running section while it processes the <code>show all</code> command; the idle process is typically Ready during that command.</p>
+<h3 id="74-inspect-an-individual-pcb">7.4 Inspect an individual PCB</h3>
+<pre><code class="language-text">show pcb idle
+</code></pre>
+<p>Displays its name, class, state, suspended status, and priority. Use the same command with the name of an existing user process.</p>
+<h2 id="8-date-time-and-other-commands">8. Date, Time, and Other Commands</h2>
+<h3 id="81-read-and-set-time">8.1 Read and set time</h3>
+<pre><code class="language-text">get time
+set time 14:30:00
+get time
+</code></pre>
+<p>The time command uses <strong>24-hour <code>hh:mm:ss</code> format</strong>. Changing the RTC can affect when existing alarms become due, because alarms compare their target against the current RTC time.</p>
+<h3 id="82-read-and-set-date">8.2 Read and set date</h3>
+<pre><code class="language-text">get date
+set date 10/21/26
+get date
+</code></pre>
+<p>The date-setting command uses <strong><code>mm/dd/yy</code> format</strong>. Alarm scheduling in this R4 implementation compares <strong>time of day</strong>, not a specific calendar date.</p>
+<h3 id="83-get-assistance-and-version-details">8.3 Get assistance and version details</h3>
+<pre><code class="language-text">help
+help alarm
+version
+</code></pre>
+<p><code>version</code> prints the MPX release version and the build date/time. <code>help alarm</code> documents the alarm syntax and the behavior of already-passed times.</p>
+<h2 id="9-shutdown-procedure">9. Shutdown Procedure</h2>
+<p>When you have finished using MPX, enter:</p>
+<pre><code class="language-text">shutdown
+</code></pre>
+<p>MPX asks:</p>
+<pre><code class="language-text">Shut down MPX? Type &quot;yes&quot; to confirm:
+</code></pre>
+<p>Type <strong><code>yes</code></strong> (or <strong><code>y</code></strong>) once and press Enter. The tested successful sequence was:</p>
+<pre><code class="language-text">MPX&gt; shutdown
+Shut down MPX? Type &quot;yes&quot; to confirm: yes
+Exiting command handler...
+klogv: Starting system shutdown procedure...
+klogv: Halting CPU...
+</code></pre>
+<p>Control then returned to the Mac terminal.</p>
+<p>Typing anything else cancels shutdown and returns to the MPX command loop. MPX removes processes from its queues during confirmed shutdown; full memory deallocation is not yet provided by the R4 memory-management facilities.</p>
+<h2 id="10-troubleshooting-and-known-limitations">10. Troubleshooting and Known Limitations</h2>
+<table>
+<thead>
+<tr>
+  <th>Symptom</th>
+  <th>Explanation or action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Mac reports <code>command not found: show</code> or <code>command not found: alarm</code>.</td>
+  <td>You are at the Mac shell, not <code>MPX&gt;</code>. First build successfully and start <code>./mpx.sh</code>.</td>
+</tr>
+<tr>
+  <td><code>make</code> fails with a compiler error.</td>
+  <td>Fix the reported source error and rerun <code>make</code>; do not assume MPX booted.</td>
+</tr>
+<tr>
+  <td><code>loadr3 suspended</code> loads fewer than five processes.</td>
+  <td>Some test processes may already exist. The command prevents duplicate names.</td>
+</tr>
+<tr>
+  <td>An alarm does not appear immediately.</td>
+  <td>The command handler and other Ready processes must yield so the dispatcher can run it.</td>
+</tr>
+<tr>
+  <td>An alarm for an earlier time triggers immediately.</td>
+  <td>The implementation interprets earlier times as already due today, not tomorrow.</td>
+</tr>
+<tr>
+  <td><code>delete idle</code>, <code>block idle</code>, or similar commands fail.</td>
+  <td>The system process is intentionally protected.</td>
+</tr>
+<tr>
+  <td>Shutdown is cancelled unexpectedly.</td>
+  <td>Confirm that the input is exactly <code>yes</code> or <code>y</code>, rather than duplicated text such as <code>yesyes</code>.</td>
+</tr>
+<tr>
+  <td>The PCB is gone after exit, but memory is not reclaimed.</td>
+  <td>R4 does not yet have the fully functioning allocator/free routines planned for R5.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>R4 limitations:</strong> Scheduling is cooperative: processes must yield or exit for other processes to run. Alarm scheduling is time-of-day based and is not a next-day or recurring-alarm service. The R4 implementation can remove completed processes from its queues without fully reclaiming all allocated process memory; this is an R5 memory-management dependency.</p>
+<h2 id="11-verification-examples">11. Verification Examples</h2>
+<p>The following scenarios were exercised on the R4 build during integration testing.</p>
+<h3 id="111-dispatcher-and-queues">11.1 Dispatcher and queues</h3>
+<pre><code class="language-text">show all
+loadr3
+show all
+</code></pre>
+<p>Observed behavior: <code>comhand</code> appeared as Running; <code>idle</code> appeared Ready; all four queue headers printed; the five test processes were loaded and dispatched across successive commands.</p>
+<h3 id="112-alarm-execution">11.2 Alarm execution</h3>
+<pre><code class="language-text">get time
+alarm 00:00:00 First alarm test message
+alarm 00:00:00 Second alarm test message
+show all
+</code></pre>
+<p>Observed behavior: both alarms were created with separate PCB names; both full multiword messages printed; both alarms disappeared from the Ready queue after completing.</p>
+<h3 id="113-suspension-and-resumption">11.3 Suspension and resumption</h3>
+<pre><code class="language-text">loadr3 suspended
+show ready
+resume all
+show ready
+</code></pre>
+<p>Observed behavior: eligible processes were placed in Suspended Ready and then moved to Ready upon resumption. During the recorded test, three new processes were created because the other two were still loaded.</p>
+<h3 id="114-system-process-protection">11.4 System-process protection</h3>
+<pre><code class="language-text">block idle
+suspend idle
+delete idle
+set priority idle 1
+show pcb idle
+</code></pre>
+<p>Observed behavior: modification attempts were rejected, and the idle PCB remained a Ready system process at priority 9.</p>
+<h3 id="115-clean-shutdown">11.5 Clean shutdown</h3>
+<pre><code class="language-text">shutdown
+</code></pre>
+<p>Observed behavior: entering <code>yes</code> at the confirmation prompt printed the shutdown messages and returned to the Mac terminal.</p>
+<hr />
+<p><strong>End of MPX R4 User Manual</strong></p>
+</main></div></body></html>

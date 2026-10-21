@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MPX R4 — Programmer's Manual</title><style>
+:root{color-scheme:light;--ink:#172536;--soft:#52647a;--line:#d9e0e8;--accent:#185f9a;--bg:#f6f8fb}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.layout{max-width:1220px;display:grid;grid-template-columns:286px minmax(0,1fr);gap:28px;margin:30px auto;padding:0 24px}
+.sidebar{align-self:start;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.sidebar h2{font-size:1.08rem;margin:0 0 12px}.sidebar ol{list-style:none;padding:0;margin:0}.sidebar li{margin:4px 0}.sidebar .level-3{padding-left:17px;font-size:.88rem}.sidebar a{display:block;padding:3px 6px;border-radius:5px;text-decoration:none;color:var(--accent)}.sidebar a:hover{background:#eaf3fa;text-decoration:underline}
+main{background:white;border:1px solid var(--line);border-radius:12px;padding:40px 52px;min-width:0;box-shadow:0 3px 13px #1d37500b}
+h1{font-size:2.2rem;letter-spacing:-.025em;line-height:1.2;margin:0 0 24px}h2{font-size:1.55rem;border-bottom:1px solid var(--line);padding-bottom:8px;margin-top:43px}h3{font-size:1.16rem;margin-top:28px}h2,h3{scroll-margin-top:16px}p,li{max-width:85ch}a{color:var(--accent)}a:hover{text-decoration:none}
+pre{background:#112537;color:#f3f6fa;overflow-x:auto;border-radius:8px;padding:17px 20px;font-size:.91rem;line-height:1.5}code{font: .92em ui-monospace,SFMono-Regular,Consolas,monospace}p code,li code,td code{background:#f0f3f6;color:#163f66;padding:2px 5px;border-radius:4px}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:18px 0}th,td{padding:11px 13px;text-align:left;border:1px solid var(--line)}th{background:#eef3f8}tr:nth-child(even) td{background:#fafcfe}blockquote{margin:18px 0;border-left:4px solid var(--accent);padding:8px 18px;background:#f2f7fc}hr{border:0;border-top:1px solid var(--line);margin:26px 0}
+@media(max-width:850px){.layout{display:block;padding:0 12px;margin:12px auto}.sidebar{position:static;max-height:none;margin-bottom:16px}main{padding:23px 19px}}
+@media print{body{background:white}.layout{display:block;padding:0;margin:0}.sidebar{display:none}main{padding:0;border:0;box-shadow:none}h2,h3{break-after:avoid}pre{white-space:pre-wrap;color:black;background:#eee}a{color:inherit}}
+</style></head>
+<body><div class="layout"><nav class="sidebar" aria-label="Table of contents"><h2>Table of Contents</h2><ol><li class="level-2"><a href="#1-purpose-and-scope">1. Purpose and Scope</a></li>
+<li class="level-2"><a href="#2-source-file-map">2. Source File Map</a></li>
+<li class="level-2"><a href="#3-runtime-architecture">3. Runtime Architecture</a></li>
+<li class="level-3"><a href="#31-process-classes-and-priorities">3.1 Process classes and priorities</a></li>
+<li class="level-3"><a href="#32-four-pcb-queues">3.2 Four PCB queues</a></li>
+<li class="level-3"><a href="#33-cooperative-scheduling-model">3.3 Cooperative scheduling model</a></li>
+<li class="level-2"><a href="#4-kernel-boot-and-system-process-creation">4. Kernel Boot and System-Process Creation</a></li>
+<li class="level-3"><a href="#41-initialization-sequence">4.1 Initialization sequence</a></li>
+<li class="level-3"><a href="#42-createsystemprocess">4.2 create_system_process()</a></li>
+<li class="level-3"><a href="#43-entering-the-dispatcher">4.3 Entering the dispatcher</a></li>
+<li class="level-2"><a href="#5-command-handler-as-a-scheduled-process">5. Command Handler as a Scheduled Process</a></li>
+<li class="level-3"><a href="#51-automatic-yielding">5.1 Automatic yielding</a></li>
+<li class="level-3"><a href="#52-running-process-display">5.2 Running-process display</a></li>
+<li class="level-3"><a href="#53-system-process-protections">5.3 System-process protections</a></li>
+<li class="level-2"><a href="#6-dedicated-idle-process">6. Dedicated Idle Process</a></li>
+<li class="level-3"><a href="#61-entry-function">6.1 Entry function</a></li>
+<li class="level-3"><a href="#62-why-it-matters">6.2 Why it matters</a></li>
+<li class="level-2"><a href="#7-independent-alarm-subsystem">7. Independent Alarm Subsystem</a></li>
+<li class="level-3"><a href="#71-public-api-and-command-routing">7.1 Public API and command routing</a></li>
+<li class="level-3"><a href="#72-struct-alarmdata">7.2 struct alarm_data</a></li>
+<li class="level-3"><a href="#73-input-parsing-and-validation">7.3 Input parsing and validation</a></li>
+<li class="level-3"><a href="#74-unique-pcb-names">7.4 Unique PCB names</a></li>
+<li class="level-3"><a href="#75-alarm-pcb-and-initial-context">7.5 Alarm PCB and initial context</a></li>
+<li class="level-3"><a href="#76-alarm-execution-loop">7.6 Alarm execution loop</a></li>
+<li class="level-3"><a href="#77-concurrent-alarm-behavior">7.7 Concurrent alarm behavior</a></li>
+<li class="level-2"><a href="#8-cooperative-dispatcher-and-context-handling">8. Cooperative Dispatcher and Context Handling</a></li>
+<li class="level-3"><a href="#81-key-state-in-kernelsyscallc">8.1 Key state in kernel/sys_call.c</a></li>
+<li class="level-3"><a href="#82-idle-operation">8.2 IDLE operation</a></li>
+<li class="level-3"><a href="#83-exit-operation">8.3 EXIT operation</a></li>
+<li class="level-3"><a href="#84-isr-boundary">8.4 ISR boundary</a></li>
+<li class="level-2"><a href="#9-shutdown-implementation">9. Shutdown Implementation</a></li>
+<li class="level-3"><a href="#91-command-confirmation">9.1 Command confirmation</a></li>
+<li class="level-3"><a href="#92-removing-queued-pcbs">9.2 Removing queued PCBs</a></li>
+<li class="level-3"><a href="#93-exiting-the-command-handler">9.3 Exiting the command handler</a></li>
+<li class="level-2"><a href="#10-pcb-allocation-and-known-limitation">10. PCB Allocation and Known Limitation</a></li>
+<li class="level-3"><a href="#101-pcb-creation">10.1 PCB creation</a></li>
+<li class="level-3"><a href="#102-pcbfree-does-not-yet-reclaim-memory">10.2 pcb_free() does not yet reclaim memory</a></li>
+<li class="level-3"><a href="#103-additional-scope-boundaries">10.3 Additional scope boundaries</a></li>
+<li class="level-2"><a href="#11-build-test-and-reproduce">11. Build, Test, and Reproduce</a></li>
+<li class="level-3"><a href="#111-build-and-boot">11.1 Build and boot</a></li>
+<li class="level-3"><a href="#112-dispatcher-and-queue-checks">11.2 Dispatcher and queue checks</a></li>
+<li class="level-3"><a href="#113-alarm-checks">11.3 Alarm checks</a></li>
+<li class="level-3"><a href="#114-queue-transitions-and-protections">11.4 Queue transitions and protections</a></li>
+<li class="level-3"><a href="#115-shutdown-check">11.5 Shutdown check</a></li>
+<li class="level-2"><a href="#12-r4-verification-summary">12. R4 Verification Summary</a></li>
+<li class="level-2"><a href="#13-maintenance-notes-and-extension-points">13. Maintenance Notes and Extension Points</a></li></ol></nav><main id="top"><h1 id="mpx-r4--programmers-manual">MPX R4 — Programmer's Manual</h1>
+<p><strong>Project:</strong> MPX Operating System<br/>
+<strong>Module:</strong> R4 — Applied Dispatching, System Processes, and Alarms<br/>
+<strong>Course:</strong> CS 450 — Operating Systems Structure<br/>
+<strong>Version:</strong> R4 1.0<br/>
+<strong>Date:</strong> October 21, 2026</p>
+<hr/>
+<h2 id="1-purpose-and-scope">1. Purpose and Scope</h2>
+<p>Module R4 applies the cooperative dispatcher introduced in R3 to the command handler itself. The command handler is now a scheduled system process rather than a direct function call from <code>kmain()</code>. R4 also adds a lowest-priority idle process and user-created, independent alarm processes. R1 serial I/O and RTC features, R2 PCB queues, and R3 context switching remain in use.</p>
+<p>The R4 handout calls for (1) two system processes created by <code>kmain()</code>, (2) an automatically yielding command handler, (3) removal of the user-facing <code>yield</code> command, (4) shutdown via <code>sys_req(EXIT)</code>, and (5) alarms that run as separate ready, non-suspended processes, remain idle until due, then print and exit. Multiple alarm PCBs may share the same alarm entry function.</p>
+<p>This manual describes the code inspected from the team's R4 <code>main</code> branch and the observed QEMU tests. It distinguishes reviewed source behavior from runtime verification and explicitly notes what is not implemented until R5.</p>
+<h2 id="2-source-file-map">2. Source File Map</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Responsibility in R4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kernel/kmain.c</code></td>
+<td>Initializes MPX, creates <code>comhand</code> and <code>idle</code>, and starts dispatcher interrupt <code>0x60</code>.</td>
+</tr>
+<tr>
+<td><code>user/command_handler.c</code></td>
+<td>Command loop, automatic yield, alarm command, PCB management/display, and shutdown.</td>
+</tr>
+<tr>
+<td><code>user/core.c</code></td>
+<td>Provides <code>sys_idle_process()</code> and the five R3 demonstration processes.</td>
+</tr>
+<tr>
+<td><code>include/alarm.h</code></td>
+<td>Declares the alarm creation API.</td>
+</tr>
+<tr>
+<td><code>user/alarm.c</code></td>
+<td>Parses alarms, allocates/initializes PCBs and contexts, checks RTC, prints messages, and exits.</td>
+</tr>
+<tr>
+<td><code>include/mpx/pcb.h</code></td>
+<td>PCB and saved CPU-context definitions.</td>
+</tr>
+<tr>
+<td><code>kernel/pcb.c</code></td>
+<td>PCB creation, validation, queue operations, and cleanup attempts.</td>
+</tr>
+<tr>
+<td><code>kernel/sys_call.c</code></td>
+<td>Cooperative <code>IDLE</code>/<code>EXIT</code> dispatch operations inherited from R3.</td>
+</tr>
+<tr>
+<td><code>kernel/sys_call_isr.s</code></td>
+<td>Assembly system-call/context-switch entry path.</td>
+</tr>
+<tr>
+<td><code>kernel/rtc.c</code></td>
+<td>RTC time source used by alarms.</td>
+</tr>
+<tr>
+<td><code>make/user.mk</code></td>
+<td>Includes alarm compilation in the build.</td>
+</tr>
+</tbody>
+</table>
+<p>The exact interrupt-handler instructions were not re-inspected during this R4 review; its dispatch role is established by the R3 design and observed R4 execution.</p>
+<h2 id="3-runtime-architecture">3. Runtime Architecture</h2>
+<h3 id="31-process-classes-and-priorities">3.1 Process classes and priorities</h3>
+<p>MPX uses <code>SYSTEM_PROCESS</code> and <code>USER_PROCESS</code>. A lower numerical priority has higher scheduling precedence. PCB validation accepts priorities from <strong>0 through 9</strong>. R4 creates <code>comhand</code> as a system process at priority <strong>0</strong>, <code>idle</code> as a system process at priority <strong>9</strong>, and each alarm as a user process at priority <strong>1</strong>. The observed R3 demonstration processes also run at priority <strong>1</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Class</th>
+<th style="text-align:right">Priority</th>
+<th>Entry point</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>comhand</code></td>
+<td>System</td>
+<td style="text-align:right">0</td>
+<td><code>command_handler()</code></td>
+</tr>
+<tr>
+<td><code>idle</code></td>
+<td>System</td>
+<td style="text-align:right">9</td>
+<td><code>sys_idle_process()</code></td>
+</tr>
+<tr>
+<td><code>alarm000</code>, <code>alarm001</code>, …</td>
+<td>User</td>
+<td style="text-align:right">1</td>
+<td><code>alarm_process(data)</code></td>
+</tr>
+<tr>
+<td><code>proc1</code>–<code>proc5</code></td>
+<td>User</td>
+<td style="text-align:right">1</td>
+<td>Corresponding R3 test function</td>
+</tr>
+</tbody>
+</table>
+<p><code>RUNNING</code> processes are not stored in the Ready queue. The user-facing <code>show all</code> command prints the current running PCB separately, then prints the four real queues.</p>
+<h3 id="32-four-pcb-queues">3.2 Four PCB queues</h3>
+<p><code>kernel/pcb.c</code> maintains distinct queues for <strong>Ready</strong>, <strong>Blocked</strong>, <strong>Suspended Ready</strong>, and <strong>Suspended Blocked</strong> processes. Suspension is a separate attribute from the Ready/Blocked state. Ready, non-suspended PCBs are eligible for dispatch. <code>pcb_find()</code> searches all four queue heads; <code>pcb_insert()</code> selects a destination queue based on state and suspended status.</p>
+<h3 id="33-cooperative-scheduling-model">3.3 Cooperative scheduling model</h3>
+<p>A running process voluntarily calls <code>sys_req(IDLE)</code> to give the dispatcher an opportunity to select another Ready process. An ending process calls <code>sys_req(EXIT)</code> so the dispatcher can select a successor. R4 does <strong>not</strong> demonstrate a preemptive time-slice scheduler. Processes of equal priority were observed rotating through the Ready queue when they yielded.</p>
+<h2 id="4-kernel-boot-and-system-process-creation">4. Kernel Boot and System-Process Creation</h2>
+<h3 id="41-initialization-sequence">4.1 Initialization sequence</h3>
+<p><code>kmain()</code> initializes serial I/O on <code>COM1</code>, GDT, IDT, interrupt request handlers, PIC, and virtual memory. After those kernel facilities are ready, it creates the two R4 system processes and enters the dispatcher.</p>
+<h3 id="42-createsystemprocess">4.2 <code>create_system_process()</code></h3>
+<p>The helper in <code>kernel/kmain.c</code> accepts the process name, C entry function, and priority. It calls <code>pcb_setup(name, SYSTEM_PROCESS, priority)</code>, initializes the saved context within the PCB's stack, marks the PCB Ready and not suspended, and calls <code>pcb_insert(p)</code>.</p>
+<p>Its context initialization sets <code>cs = 0x08</code>, data/stack selectors to <code>0x10</code>, an initial stack pointer, <code>eip</code> to the supplied entry function, and <code>eflags = 0x0202</code>. This prepares the PCB to be dispatched as a runnable process.</p>
+<pre><code class="language-c">create_system_process("comhand", command_handler, 0);
+create_system_process("idle", sys_idle_process, 9);
+</code></pre>
+<p>Creation failures are checked: if either helper call fails, <code>kmain()</code> logs the error and returns rather than entering the dispatcher.</p>
+<h3 id="43-entering-the-dispatcher">4.3 Entering the dispatcher</h3>
+<p>After creating both PCBs, <code>kmain()</code> starts process scheduling with an x86 software interrupt:</p>
+<pre><code class="language-c">__asm__ volatile ("int $0x60" :: "a"(IDLE) : "memory");
+</code></pre>
+<p>This invokes the system-call path with the <code>IDLE</code> operation. Unlike R3, <code>kmain()</code> does not call <code>command_handler()</code> directly. Successful shutdown eventually returns control from the dispatcher toward the remaining <code>kmain()</code> shutdown messages and CPU halt.</p>
+<h2 id="5-command-handler-as-a-scheduled-process">5. Command Handler as a Scheduled Process</h2>
+<h3 id="51-automatic-yielding">5.1 Automatic yielding</h3>
+<p><code>user/command_handler.c</code> defines <code>void command_handler(void)</code>. Inside the infinite command loop, it calls <code>sys_req(IDLE)</code> <strong>before</strong> printing <code>MPX&gt;</code> and reading the next command through serial I/O. This is R4's automatic cooperative multitasking: users need not manually type a <code>yield</code> command.</p>
+<pre><code class="language-c">for (;;) {
+    const char *args;
+    sys_req(IDLE);
+    print("\r\nMPX&gt; ");
+    if (sys_req(READ, COM1, line, sizeof(line)) &lt; 0) {
+        continue;
+    }
+    /* command dispatch follows */
+}
+</code></pre>
+<p>The command loop handles process commands, alarm creation, RTC operations, help/version, and shutdown. The <code>yield</code> command was removed from the displayed R4 command list, consistent with the assignment.</p>
+<h3 id="52-running-process-display">5.2 Running-process display</h3>
+<p><code>show all</code> prints a <code>RUNNING PROCESS</code> section using <code>current_process</code>, followed by Ready, Blocked, Suspended Ready, and Suspended Blocked queue headings. The <code>show_queue()</code> helper prints <strong>No processes.</strong> for an empty queue. This prevents the running PCB from being incorrectly presented as a fifth PCB queue.</p>
+<h3 id="53-system-process-protections">5.3 System-process protections</h3>
+<p>R4 testing confirmed that commands attempting to block, suspend, delete, or change the priority of <code>idle</code> are rejected with a system-process protection message. This helps protect the scheduler's fallback process. Equivalent commands targeting other system processes should remain governed by the PCB command checks; the reviewed tests specifically exercised <code>idle</code>.</p>
+<h2 id="6-dedicated-idle-process">6. Dedicated Idle Process</h2>
+<h3 id="61-entry-function">6.1 Entry function</h3>
+<p><code>sys_idle_process()</code> is defined in <code>user/core.c</code> and used by <code>kmain()</code>:</p>
+<pre><code class="language-c">void sys_idle_process(void)
+{
+    char msg[] = "IDLE PROCESS EXECUTING.\r\n";
+    for (;;) {
+        sys_req(WRITE, COM1, msg, strlen(msg));
+        sys_req(IDLE);
+    }
+}
+</code></pre>
+<p>The function loops indefinitely, printing a diagnostic message and voluntarily yielding. With priority 9, it acts as the lowest-priority runnable system process. The output <code>IDLE PROCESS EXECUTING.</code> was observed between command interactions when no other higher-priority process was dispatched in that step.</p>
+<h3 id="62-why-it-matters">6.2 Why it matters</h3>
+<p>A dedicated idle PCB allows the dispatcher to keep scheduling an actual process even when application test processes are absent. It also exercises the R3 save/restore path through ordinary R4 scheduling, rather than leaving an unscheduled command loop executing directly from the kernel.</p>
+<h2 id="7-independent-alarm-subsystem">7. Independent Alarm Subsystem</h2>
+<h3 id="71-public-api-and-command-routing">7.1 Public API and command routing</h3>
+<p><code>include/alarm.h</code> declares:</p>
+<pre><code class="language-c">int alarm_create(const char *args);
+</code></pre>
+<p>The command handler recognizes an <code>alarm</code> command and passes its arguments to <code>alarm_create(args)</code>. The accepted syntax is <code>alarm hh:mm:ss &lt;message&gt;</code> using 24-hour time.</p>
+<h3 id="72-struct-alarmdata">7.2 <code>struct alarm_data</code></h3>
+<p><code>user/alarm.c</code> defines the per-alarm data:</p>
+<pre><code class="language-c">#define ALARM_MESSAGE_SIZE 100
+#define ALARM_PRIORITY 1
+struct alarm_data {
+    int target_seconds;
+    char message[ALARM_MESSAGE_SIZE];
+};
+</code></pre>
+<p>The requested time is stored as seconds since midnight; messages are copied into a fixed-size 100-byte array, allowing <strong>1–99 message characters</strong> plus the terminating null byte. Each alarm has its own <code>alarm_data</code> on its own PCB stack; this prevents one alarm message from overwriting another.</p>
+<h3 id="73-input-parsing-and-validation">7.3 Input parsing and validation</h3>
+<p><code>alarm_create()</code> checks the input length, literal colon positions in <code>hh:mm:ss</code>, digit positions, the separator space, and the time bounds (<strong>hours 00–23; minutes and seconds 00–59</strong>). It skips leading spaces in the message, rejects empty messages, and rejects messages of length 100 or more. On invalid input it prints an explanatory error and returns <code>-1</code>; success returns <code>0</code>.</p>
+<p>The implementation treats the requested time as a time <strong>on the current day</strong>, without waiting until tomorrow if that clock time has already passed.</p>
+<h3 id="74-unique-pcb-names">7.4 Unique PCB names</h3>
+<p><code>alarm_create()</code> searches for an available name using the fixed eight-character pattern <code>alarm000</code> through <code>alarm999</code>, checking <code>pcb_find(name)</code> before selecting a name. The first two alarms in the test log were created as <code>alarm000</code> and <code>alarm001</code>.</p>
+<h3 id="75-alarm-pcb-and-initial-context">7.5 Alarm PCB and initial context</h3>
+<p>Each alarm is created through:</p>
+<pre><code class="language-c">p = pcb_setup(name, USER_PROCESS, ALARM_PRIORITY);
+</code></pre>
+<p>Its <code>alarm_data</code> is placed near the high end of the process stack. The code then constructs a C-style initial call frame containing an argument pointer, allocates an initial <code>struct context</code> lower on that stack, zeroes it, initializes segment registers, <code>esp</code>, <code>ebp</code>, <code>eip = alarm_process</code>, and <code>eflags = 0x202</code>, and saves the context location in <code>p-&gt;stack_pointer</code>. Finally it sets <code>READY</code>, sets <code>NOT_SUSPENDED</code>, and calls <code>pcb_insert(p)</code>.</p>
+<p>This allows <strong>multiple different PCBs to execute the same <code>alarm_process()</code> function</strong>, with distinct per-process times and messages, as required by R4.</p>
+<h3 id="76-alarm-execution-loop">7.6 Alarm execution loop</h3>
+<p><code>alarm_process(struct alarm_data *data)</code> repeatedly obtains <code>hours</code>, <code>minutes</code>, and <code>seconds</code> from <code>rtc_get_time()</code>, converts the current time to seconds since midnight, and compares it to <code>data-&gt;target_seconds</code>.</p>
+<ul>
+<li><strong>Before the target time:</strong> calls <code>sys_req(IDLE)</code> and remains active for a later dispatch.</li>
+<li><strong>At or after the target time:</strong> prints a timestamp and its own stored message, then calls <code>sys_req(EXIT)</code> to terminate.</li>
+</ul>
+<p>The implementation tests <code>now &gt;= target_seconds</code>, which permits alarms to fire <strong>late but not early</strong>. Because the time comparison is tied only to the current day's clock, an alarm scheduled for an earlier hour is immediately due when first dispatched.</p>
+<p>The timestamp is printed using serial <code>sys_req(WRITE, COM1, ...)</code>. Each alarm PCB independently manages its own completion.</p>
+<h3 id="77-concurrent-alarm-behavior">7.7 Concurrent alarm behavior</h3>
+<p>Observed test creation:</p>
+<pre><code class="language-text">MPX&gt; alarm 00:00:00 First alarm test message
+Created alarm000.
+MPX&gt; alarm 00:00:00 Second alarm test message
+Created alarm001.
+</code></pre>
+<p>Both alarm PCBs appeared in the Ready queue together with R3 demonstration processes. Subsequent cooperative dispatches produced:</p>
+<pre><code class="language-text">Alarm at 18:03:35: First alarm test message
+Alarm at 18:04:18: Second alarm test message
+</code></pre>
+<p>After the alarms completed, neither alarm PCB appeared in <code>show all</code>'s Ready queue. This validates independent scheduling, complete multiword messages, and logical PCB removal. It does <strong>not</strong> establish reclamation of allocated memory.</p>
+<h2 id="8-cooperative-dispatcher-and-context-handling">8. Cooperative Dispatcher and Context Handling</h2>
+<h3 id="81-key-state-in-kernelsyscallc">8.1 Key state in <code>kernel/sys_call.c</code></h3>
+<p><code>current_process</code> points to the PCB currently dispatched, while <code>original_context</code> preserves a context for returning when no process remains to dispatch. <code>next_ready()</code> reads the Ready queue head and removes it before dispatch. <code>dispatch(next)</code> marks the selected PCB <code>RUNNING</code>, records it as current, and returns the pointer to its saved CPU context.</p>
+<h3 id="82-idle-operation">8.2 <code>IDLE</code> operation</h3>
+<p>For <code>IDLE</code>, the dispatcher selects the next Ready PCB. If one exists and another PCB was running, it saves the previous process's current stack/context pointer, marks it Ready again, and re-inserts it. It then restores the selected PCB's saved context. If no Ready PCB exists, the current execution context is retained.</p>
+<p>This mechanism explains why successive <code>show all</code> commands advanced <code>proc1</code>–<code>proc5</code> and eventually allowed both alarm processes to execute.</p>
+<h3 id="83-exit-operation">8.3 <code>EXIT</code> operation</h3>
+<p>For <code>EXIT</code>, the dispatcher attempts <code>pcb_free(current_process)</code>, clears its current pointer, and chooses the next Ready PCB. If none exists, it returns the saved original context. As detailed in Section 10, the current R4 memory free path cannot reclaim allocations without the R5 allocator; the logical process nevertheless leaves active scheduling.</p>
+<h3 id="84-isr-boundary">8.4 ISR boundary</h3>
+<p><code>kernel/sys_call_isr.s</code> is the assembly interrupt entry/return mechanism for the system-call path. The precise register push/pop sequence is inherited from R3 and was not separately audited in the supplied R4 source excerpts. The R4 runtime did demonstrate repeated context switching and returns.</p>
+<h2 id="9-shutdown-implementation">9. Shutdown Implementation</h2>
+<h3 id="91-command-confirmation">9.1 Command confirmation</h3>
+<p><code>cmd_shutdown()</code> first calls <code>sys_req(IDLE)</code>, then asks:</p>
+<pre><code class="language-text">Shut down MPX? Type "yes" to confirm:
+</code></pre>
+<p>It reads up to 16 bytes from serial input and accepts either <code>yes</code> or <code>y</code>. Other input prints <code>Shutdown cancelled.</code> and resumes the command loop. The message names <code>yes</code>, even though the implementation also accepts <code>y</code>.</p>
+<h3 id="92-removing-queued-pcbs">9.2 Removing queued PCBs</h3>
+<p>On confirmation, <code>cmd_shutdown()</code> calls <code>clear_queue()</code> for Ready, Blocked, Suspended Ready, and Suspended Blocked queues. That helper removes each PCB from its queue and calls <code>pcb_free(p)</code>. Errors removing a PCB abort the shutdown path. The return value from <code>pcb_free(p)</code> is not acted on in <code>clear_queue()</code>, consistent with the current absence of a working memory deallocator.</p>
+<h3 id="93-exiting-the-command-handler">9.3 Exiting the command handler</h3>
+<p>On successful confirmation and queue clearing, the command handler prints <code>Exiting command handler...</code>, then uses <code>sys_req(EXIT)</code> to terminate its own execution. The retained kernel path logs shutdown and halt messages.</p>
+<p>A successful test produced:</p>
+<pre><code class="language-text">Shut down MPX? Type "yes" to confirm: yes
+Exiting command handler...
+klogv: Starting system shutdown procedure...
+klogv: Halting CPU...
+</code></pre>
+<p>Control then returned to the macOS shell after QEMU stopped.</p>
+<h2 id="10-pcb-allocation-and-known-limitation">10. PCB Allocation and Known Limitation</h2>
+<h3 id="101-pcb-creation">10.1 PCB creation</h3>
+<p><code>pcb_setup()</code> in <code>kernel/pcb.c</code> rejects null/empty names, overlong names, invalid classes, priorities outside 0–9, and duplicate names among queued PCBs. It then uses <code>pcb_allocate()</code>, copies the process name, sets class, priority, <code>READY</code> state, and <code>NOT_SUSPENDED</code> status.</p>
+<h3 id="102-pcbfree-does-not-yet-reclaim-memory">10.2 <code>pcb_free()</code> does not yet reclaim memory</h3>
+<p>The inspected <code>pcb_free()</code> checks for a null or still-queued PCB, then calls:</p>
+<pre><code class="language-c">stack_result = sys_free_mem(p-&gt;stack);
+pcb_result = sys_free_mem(p);
+</code></pre>
+<p>The source comments state that <code>sys_free_mem()</code> has <strong>no backing allocator until R5</strong> and currently returns <code>-1</code>. Thus an exiting or removed PCB can vanish from scheduling queues while the allocated PCB/stack memory remains unreclaimed. Do not describe R4 exit or shutdown as a complete memory-free operation. A larger-volume or long-running alarm stress test could be affected by this limitation; such a test was not performed.</p>
+<h3 id="103-additional-scope-boundaries">10.3 Additional scope boundaries</h3>
+<ul>
+<li>R4 alarms are compared against a 24-hour clock, not stored as dated future events; midnight rollover to the next day is not supported by the inspected comparison.</li>
+<li>Alarms cooperate through <code>IDLE</code>; their exact firing latency depends on when the dispatcher next runs them.</li>
+<li>The supplied R4 tests demonstrate normal startup, command interleaving, two simultaneous alarm PCBs, message delivery, queue removal, suspended loading/resumption, protection checks on <code>idle</code>, and clean shutdown. They do not constitute exhaustive stress testing or a memory-leak audit.</li>
+</ul>
+<h2 id="11-build-test-and-reproduce">11. Build, Test, and Reproduce</h2>
+<h3 id="111-build-and-boot">11.1 Build and boot</h3>
+<p>From the repository root on the development Mac:</p>
+<pre><code class="language-sh">make
+./mpx.sh
+</code></pre>
+<p>Build failures must be corrected before boot. During R4 integration, a missing final newline in <code>user/alarm.c</code> was corrected to satisfy the <code>-Werror,-Wnewline-eof</code> compiler settings. The reviewed version compiled and booted successfully.</p>
+<h3 id="112-dispatcher-and-queue-checks">11.2 Dispatcher and queue checks</h3>
+<pre><code class="language-text">show all
+loadr3
+show all
+</code></pre>
+<p>Verify <code>comhand</code> is the running system process, <code>idle</code> is Ready at priority 9, all four queue headings appear, and the five demonstration processes enter Ready and dispatch during later commands.</p>
+<h3 id="113-alarm-checks">11.3 Alarm checks</h3>
+<pre><code class="language-text">get time
+alarm 00:00:00 First alarm test message
+alarm 00:00:00 Second alarm test message
+show all
+</code></pre>
+<p>In a test where the RTC is later than midnight, those alarms are due when dispatched. Continue issuing harmless commands if other Ready processes still need CPU time. Confirm both messages appear, and then confirm both alarm PCBs leave the queues.</p>
+<h3 id="114-queue-transitions-and-protections">11.4 Queue transitions and protections</h3>
+<p>After all prior <code>proc1</code>–<code>proc5</code> have exited, run:</p>
+<pre><code class="language-text">loadr3 suspended
+show ready
+resume all
+show ready
+block idle
+suspend idle
+delete idle
+set priority idle 1
+</code></pre>
+<p>Verify suspended PCBs move to Ready upon resumption and the idle system process is protected from the specified modifications. If any <code>proc</code> names are still active, <code>loadr3 suspended</code> can partially load only names not already present; this was observed during testing and is not the same as a clean five-process suspended-load test.</p>
+<h3 id="115-shutdown-check">11.5 Shutdown check</h3>
+<pre><code class="language-text">shutdown
+</code></pre>
+<p>When prompted, type <code>yes</code> once and press Enter. Verify <code>Exiting command handler...</code>, kernel shutdown logs, and return to the host shell.</p>
+<h2 id="12-r4-verification-summary">12. R4 Verification Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Behavior</th>
+<th>Basis</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two system PCBs in <code>kmain()</code></td>
+<td>Reviewed source; startup log</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td><code>comhand</code> priority 0 / <code>idle</code> priority 9</td>
+<td>Reviewed source; <code>show all</code></td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Automatic command-handler yielding</td>
+<td>Reviewed source; process interleaving</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Five R3 test processes dispatched</td>
+<td>QEMU transcript</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Four distinct PCB queue displays</td>
+<td>Source grep; QEMU transcript</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Two separate alarm processes</td>
+<td>Source review; QEMU transcript</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Complete multiword alarm messages</td>
+<td>QEMU transcript</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Alarm processes disappear from queues</td>
+<td>QEMU transcript</td>
+<td>Verified logically</td>
+</tr>
+<tr>
+<td>Suspended PCB resumption</td>
+<td>QEMU transcript</td>
+<td>Verified for three PCBs</td>
+</tr>
+<tr>
+<td>System-process protection</td>
+<td>QEMU transcript</td>
+<td>Verified for <code>idle</code></td>
+</tr>
+<tr>
+<td>Clean confirmed shutdown</td>
+<td>QEMU transcript</td>
+<td>Verified</td>
+</tr>
+<tr>
+<td>Actual PCB/stack memory reclamation</td>
+<td><code>pcb_free()</code> source review</td>
+<td><strong>Not implemented in current R4</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="13-maintenance-notes-and-extension-points">13. Maintenance Notes and Extension Points</h2>
+<p>For future development, the most relevant extension is providing a functioning allocator/deallocator in R5 and then verifying all paths that create and destroy PCBs and stacks. If alarm behavior is later required across midnight, track dates or implement an explicit next-day scheduling policy rather than relying only on seconds since midnight. Retain protection checks on system processes and rerun the R3 context-switching and R4 multi-alarm regression tests after dispatcher or PCB changes.</p>
+<p>The R4 release should include this Programmer's Manual, the User Manual, and the team contributions document in the repository's <code>doc/R4/</code> directory.</p>
+</main></div></body></html>
