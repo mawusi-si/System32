@@ -6,6 +6,8 @@
 #include <string.h>
 #include <memory.h>
 #include <command_handler.h>
+#include <mpx/pcb.h>
+#include <processes.h>
 
 static void klogv(device dev, const char *msg)
 {
@@ -14,6 +16,43 @@ static void klogv(device dev, const char *msg)
 	serial_out(dev, msg, strlen(msg));
 	serial_out(dev, "\r\n", 2);
 }
+
+static int create_system_process(
+	const char *name,
+	void (*entry)(void),
+	int priority)
+{
+	struct pcb *p;
+	struct context *ctx;
+
+	p = pcb_setup(name, SYSTEM_PROCESS, priority);
+	if (p == NULL){
+		return -1;
+	}
+	ctx = (struct context *)p->stack_pointer;
+	memset(ctx, 0, sizeof(*ctx));
+
+	ctx->cs = 0x08;
+	ctx->ds = 0x10;
+	ctx->es = 0x10;
+	ctx->fs = 0x10;
+	ctx->gs = 0x10;
+	ctx->ss = 0x10;
+
+	ctx->ebp = (uint32_t)p->stack;
+	ctx->esp = (uint32_t)(p->stack + PCB_STACK_SIZE);
+	ctx->eip = (uint32_t)entry;
+	ctx->eflags = 0x0202;
+
+	p->state = READY;
+	p->suspended = NOT_SUSPENDED;
+
+	pcb_insert(p);
+
+	return 0;
+}
+
+
 
 void kmain(void)
 {
@@ -80,13 +119,27 @@ void kmain(void)
 	// 8) MPX Modules -- *headers vary*
 	// Module specific initialization -- not all modules require this.
 	klogv(COM1, "Initializing MPX modules...");
+
+	if (create_system_process("comhand", command_handler, 0) != 0){
+		klogv(COM1, "Failed to create command handler.");
+		return;
+	}
+
+	if (create_system_process("idle", sys_idle_process, 9) != 0){
+		klogv(COM1, "Failed to create idle process");
+		return;
+	}
+
+	klogv(COM1, "Starting Dispatcher...");
+
+	__asm__ volatile ("int $0x60" :: "a"(IDLE) : "memory");
 	// R5: sys_set_heap_functions(...);
 	// R4: create commhand and idle processes
 
 	// 9) YOUR command handler -- *create and #include an appropriate .h file*
 	// Pass execution to your command handler so the user can interact with
 	// the system.
-	command_handler();
+
 	// R4: __asm__ volatile ("int $0x60" :: "a"(IDLE));
 
 	// 10) System Shutdown -- *headers to be determined by your design*

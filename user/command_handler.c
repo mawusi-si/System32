@@ -7,7 +7,9 @@
 
 #include "command_handler.h"
 
-#define VERSION "R3 1.0"
+extern struct pcb *current_process;
+
+#define VERSION "R4 1.0"
 #define LINE_MAX 100
 
 
@@ -598,6 +600,10 @@ static void cmd_show_all(void)
 {
 	struct pcb *current;
 
+	if (current_process != NULL){
+		show_pcb(current_process);
+	}
+
 	current = pcb_ready_head();
 
 	while (current !=NULL){
@@ -672,10 +678,7 @@ static int load_process(const char *name, void (*func)(void), int suspended)
 	return 0;
 }
 
-static void cmd_yield(void)
-{
-	sys_req(IDLE);
-}
+
 
 static void cmd_loadr3(int suspended)
 {
@@ -752,12 +755,10 @@ static void cmd_help(const char *args)
         if (match(args, "version")) {
                 print("version - Print the MPX version and the date it was built.\r\n"
                       "Usage: version\r\n");
-        } else if (match(args, "yield")) {
-                print("yield - Let the loaded processes run until they all exit.\r\n"
-                      "Usage: yield\r\n");
         } else if (match(args, "loadr3")) {
                 print("loadr3 - Load the 5 R3 test processes (proc1-proc5) as ready.\r\n"
                       "Usage: loadr3 [suspended]\r\n"
+					  "Ready processes run automatically between command prompts.\r\n"
                       "Add \"suspended\" to load them ready but suspended.\r\n");
         } else if (match(args, "load")) {
                 print("load - Load one R3 test process as ready.\r\n"
@@ -813,6 +814,7 @@ static void cmd_help(const char *args)
 		      "Example: set date 09/04/26\r\n");
 	} else if (match(args, "shutdown")) {
 		print("shutdown - Ask for confirmation and then halt MPX.\r\n"
+				"and exit the command handler.\r\n"
 		      "Usage: shutdown\r\n");
 	} else if (match(args, "help")) {
 		print("help - List the available commands, or explain one of them.\r\n"
@@ -826,7 +828,6 @@ static void cmd_help(const char *args)
 		      "  version                       Show the version and build date\r\n"
 		      "  loadr3 [suspended]            Load proc1-proc5\r\n"
 		      "  load <name>                   Load one test process\r\n"
-		      "  yield                         Run the loaded processes\r\n"
 		      "  delete <name>                 Delete a PCB\r\n"
 		      "  block <name>                  Block a PCB\r\n"
 		      "  unblock <name>                Unblock a PCB\r\n"
@@ -846,20 +847,53 @@ static void cmd_help(const char *args)
 	}
 }
 
+static int clear_queue(struct pcb *(*get_head)(void))
+{
+	struct pcb *p;
+
+	while ((p = get_head()) != NULL){
+		if(pcb_remove(p) != 0){
+			print("Error: could not remove a process during shutdown.\r\n");
+			return -1;
+		}
+
+		pcb_free(p);
+	}
+	return 0;
+}
+
 /* Returns 1 if the user confirmed the shutdown, 0 if they backed out. */
 static int cmd_shutdown(void)
 {
 	char answer[16];
 
+	sys_req(IDLE);
+
 	print("Shut down MPX? Type \"yes\" to confirm: ");
 	if (sys_req(READ, COM1, answer, sizeof(answer)) < 0) {
 		return 0;
 	}
-	if (strcmp(answer, "yes") == 0 || strcmp(answer, "y") == 0) {
-		return 1;
+	if (strcmp(answer, "yes") !=0 &&
+		strcmp(answer, "y") !=0){
+			print("Shutdown cancelled.\r\n");
+			return 0;
+		}
+	if (clear_queue(pcb_ready_head) != 0){
+		return 0;
 	}
-	print("Shutdown cancelled.\r\n");
-	return 0;
+	if (clear_queue(pcb_blocked_head) != 0){
+		return 0;
+	}
+	if (clear_queue(pcb_suspended_ready_head) != 0){
+		return 0;
+	}
+	if (clear_queue(pcb_suspended_blocked_head) != 0){
+		return 0;
+	}	
+	print("Exiting command handler...\r\n");
+
+	return 1;
+
 }
 
 
@@ -873,6 +907,8 @@ void command_handler(void)
 	for (;;) {
 		const char *args;
 
+		sys_req(IDLE);
+
 		print("\r\nMPX> ");
 		if (sys_req(READ, COM1, line, sizeof(line)) < 0) {
 			continue;
@@ -882,8 +918,6 @@ void command_handler(void)
 			cmd_help(args);
 		} else if (match(line, "version") != 0) {
 			cmd_version();
-		} else if (match(line, "yield") != 0){
-			cmd_yield();
 		} else if (match(line, "loadr3 suspended") != 0){
 			cmd_loadr3(1);
 		} else if (match(line, "loadr3") != 0){
@@ -923,7 +957,11 @@ void command_handler(void)
 			cmd_set_date(args);
 		} else if (match(line, "shutdown") != 0) {
 			if (cmd_shutdown()) {
-				return;
+				sys_req(EXIT);
+
+				for(;;){
+					sys_req(EXIT);
+				}
 			}
 		} else if (line[0] != '\0') {
 			print("Unrecognized command. Type \"help\" for a list.\r\n");
