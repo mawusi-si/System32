@@ -8,6 +8,49 @@
 
 ---
 
+## Table of Contents
+
+- [1. Introduction](#1-introduction)
+- [2. Starting and Exiting MPX](#2-starting-and-exiting-mpx)
+  - [2.1 Build and start](#21-build-and-start)
+  - [2.2 Leaving MPX](#22-leaving-mpx)
+- [3. Understanding Processes and Queues](#3-understanding-processes-and-queues)
+  - [3.1 System and user processes](#31-system-and-user-processes)
+  - [3.2 Process states](#32-process-states)
+  - [3.3 The four PCB queues](#33-the-four-pcb-queues)
+  - [3.4 Cooperative scheduling](#34-cooperative-scheduling)
+- [4. Command Reference](#4-command-reference)
+- [5. Loading and Managing Test Processes](#5-loading-and-managing-test-processes)
+  - [5.1 Load all five demonstration processes](#51-load-all-five-demonstration-processes)
+  - [5.2 Load the processes suspended](#52-load-the-processes-suspended)
+  - [5.3 Work with individual processes](#53-work-with-individual-processes)
+  - [5.4 Change priority or delete a process](#54-change-priority-or-delete-a-process)
+  - [5.5 Protected system processes](#55-protected-system-processes)
+- [6. Creating and Using Alarms](#6-creating-and-using-alarms)
+  - [6.1 Alarm command format](#61-alarm-command-format)
+  - [6.2 Check the MPX clock first](#62-check-the-mpx-clock-first)
+  - [6.3 Multiple independent alarms](#63-multiple-independent-alarms)
+  - [6.4 Immediate alarms for testing](#64-immediate-alarms-for-testing)
+  - [6.5 Check alarm cleanup](#65-check-alarm-cleanup)
+  - [6.6 Invalid alarm input](#66-invalid-alarm-input)
+- [7. Viewing and Managing PCB Queues](#7-viewing-and-managing-pcb-queues)
+  - [7.1 Display Ready queues](#71-display-ready-queues)
+  - [7.2 Display Blocked queues](#72-display-blocked-queues)
+  - [7.3 Display everything](#73-display-everything)
+  - [7.4 Inspect an individual PCB](#74-inspect-an-individual-pcb)
+- [8. Date, Time, and Other Commands](#8-date-time-and-other-commands)
+  - [8.1 Read and set time](#81-read-and-set-time)
+  - [8.2 Read and set date](#82-read-and-set-date)
+  - [8.3 Get assistance and version details](#83-get-assistance-and-version-details)
+- [9. Shutdown Procedure](#9-shutdown-procedure)
+- [10. Troubleshooting and Known Limitations](#10-troubleshooting-and-known-limitations)
+- [11. Verification Examples](#11-verification-examples)
+  - [11.1 Dispatcher and queues](#111-dispatcher-and-queues)
+  - [11.2 Alarm execution](#112-alarm-execution)
+  - [11.3 Suspension and resumption](#113-suspension-and-resumption)
+  - [11.4 System-process protection](#114-system-process-protection)
+  - [11.5 Clean shutdown](#115-clean-shutdown)
+
 ## 1. Introduction
 
 MPX is an educational operating system developed for CS 450. Module R4 extends the earlier process-control and dispatching features by running the command handler as a scheduled system process, introducing a dedicated idle process, and allowing users to create independent alarm processes.
