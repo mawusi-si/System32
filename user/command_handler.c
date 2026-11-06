@@ -1,6 +1,7 @@
 #include <mpx/device.h>
 #include <mpx/rtc.h>
 #include <mpx/pcb.h>
+#include <mpx/heap.h>
 #include <string.h>
 #include <sys_req.h>
 #include <processes.h>
@@ -659,6 +660,53 @@ static int load_process(const char *name, void (*func)(void), int suspended)
 
 
 
+
+static void print_hex(void *addr)
+{
+	unsigned int value = (unsigned int)(unsigned long)addr;
+	const char *digits = "0123456789ABCDEF";
+	char out[11];
+	int i;
+
+	out[0] = '0';
+	out[1] = 'x';
+	for (i = 7; i >= 0; i--) {
+		out[2 + (7 - i)] = digits[(value >> (i * 4)) & 0xF];
+	}
+	out[10] = '\0';
+	print(out);
+}
+
+static void show_mcb(struct mcb *block)
+{
+	print("Start address: ");
+	print_hex(block->start);
+	print("\r\n");
+	print("Size: ");
+	print_int((int)block->size);
+	print("\r\n\r\n");
+}
+
+static void cmd_show_allocated(void)
+{
+	struct mcb *current = mcb_allocated_head();
+
+	while (current != NULL) {
+		show_mcb(current);
+		current = current->next;
+	}
+}
+
+static void cmd_show_free(void)
+{
+	struct mcb *current = mcb_free_head();
+
+	while (current != NULL) {
+		show_mcb(current);
+		current = current->next;
+	}
+}
+
 static void cmd_loadr3(int suspended)
 {
 	int i;
@@ -780,7 +828,12 @@ static void cmd_help(const char *args)
     } else if (match(args, "show all")) {
             print("show all - Display all PCBs.\r\n"
                   "Usage: show all\r\n");
-	
+    } else if (match(args, "show allocated memory")) {
+            print("show allocated memory - Show each allocated heap block.\r\n"
+                  "Usage: show allocated memory\r\n");
+    } else if (match(args, "show free memory")) {
+            print("show free memory - Show each free heap block.\r\n"
+                  "Usage: show free memory\r\n");
 	} else if (match(args, "get time")) {
 		print("get time - Read the current time from the real time clock.\r\n"
 		 	"Usage: get time\r\n");
@@ -823,6 +876,8 @@ static void cmd_help(const char *args)
 		      "  show ready                    Show ready PCBs\r\n"
 		      "  show blocked                  Show blocked PCBs\r\n"
 		      "  show all                      Show all PCBs\r\n"
+		      "  show allocated memory         Show allocated heap blocks\r\n"
+		      "  show free memory              Show free heap blocks\r\n"
 		      "  get time                      Show the current time\r\n"
 		      "  set time hh:mm:ss             Set the current time\r\n"
 		      "  get date                      Show the current date\r\n"
@@ -931,7 +986,11 @@ void command_handler(void)
 		} else if (match(line, "show blocked") != 0){
 			cmd_show_blocked();
 		} else if (match(line, "show all") != 0){
-			cmd_show_all();	
+			cmd_show_all();
+		} else if (match(line, "show allocated memory") != 0){
+			cmd_show_allocated();
+		} else if (match(line, "show free memory") != 0){
+			cmd_show_free();
 
 		} else if (match(line, "get time") != 0) {
 			cmd_get_time();

@@ -14,6 +14,8 @@ kernel/core-c.o: kernel/core-c.c include/mpx/gdt.h include/mpx/panic.h \
 kernel/pcb.o: kernel/pcb.c include/mpx/pcb.h include/memory.h \
   include/string.h
 
+kernel/heap.o: kernel/heap.c include/mpx/heap.h include/mpx/vm.h
+
 kernel/kmain.o: kernel/kmain.c include/mpx/gdt.h include/mpx/interrupts.h \
   include/mpx/serial.h include/mpx/device.h include/mpx/vm.h \
   include/sys_req.h include/string.h include/memory.h \
@@ -29,4 +31,5 @@ KERNEL_OBJECTS=\
 	kernel/core-c.o\
 	kernel/pcb.o\
 	kernel/sys_call.o\
+	kernel/heap.o\
 	kernel/kmain.o

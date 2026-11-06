@@ -8,6 +8,7 @@
 #include <command_handler.h>
 #include <mpx/pcb.h>
 #include <processes.h>
+#include <mpx/heap.h>
 
 static void klogv(device dev, const char *msg)
 {
@@ -119,6 +120,7 @@ void kmain(void)
 	// 8) MPX Modules -- *headers vary*
 	// Module specific initialization -- not all modules require this.
 	klogv(COM1, "Initializing MPX modules...");
+	initialize_heap(50000);
 
 	if (create_system_process("comhand", command_handler, 0) != 0){
 		klogv(COM1, "Failed to create command handler.");

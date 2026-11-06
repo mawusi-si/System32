@@ -1,0 +1,113 @@
+#include <mpx/heap.h>
+#include <mpx/vm.h>
+
+static struct mcb *free_head = NULL;
+static struct mcb *free_tail = NULL;
+static struct mcb *allocated_head = NULL;
+static struct mcb *allocated_tail = NULL;
+
+/* Insert a block into a list, sorted by start address (low to high). */
+void mcb_insert(struct mcb **head, struct mcb **tail, struct mcb *block)
+{
+	struct mcb *current;
+
+	if (head == NULL || tail == NULL || block == NULL) {
+		return;
+	}
+
+	block->next = NULL;
+	block->prev = NULL;
+
+	if (*head == NULL) {
+		*head = block;
+		*tail = block;
+		return;
+	}
+
+	current = *head;
+	while (current != NULL && current->start < block->start) {
+		current = current->next;
+	}
+
+	if (current == NULL) {
+		block->prev = *tail;
+		(*tail)->next = block;
+		*tail = block;
+		return;
+	}
+
+	block->next = current;
+	block->prev = current->prev;
+	current->prev = block;
+	if (block->prev == NULL) {
+		*head = block;
+	} else {
+		block->prev->next = block;
+	}
+}
+
+/* Take a block out of a list. Does not free any memory. */
+int mcb_remove(struct mcb **head, struct mcb **tail, struct mcb *block)
+{
+	if (head == NULL || tail == NULL || block == NULL) {
+		return -1;
+	}
+
+	if (block->prev != NULL) {
+		block->prev->next = block->next;
+	} else {
+		if (*head != block) {
+			return -1;
+		}
+		*head = block->next;
+	}
+
+	if (block->next != NULL) {
+		block->next->prev = block->prev;
+	} else {
+		if (*tail != block) {
+			return -1;
+		}
+		*tail = block->prev;
+	}
+
+	block->next = NULL;
+	block->prev = NULL;
+	return 0;
+}
+
+struct mcb *mcb_free_head(void)
+{
+	return free_head;
+}
+
+struct mcb *mcb_allocated_head(void)
+{
+	return allocated_head;
+}
+
+void initialize_heap(size_t size)
+{
+	struct mcb *block;
+
+	free_head = NULL;
+	free_tail = NULL;
+	allocated_head = NULL;
+	allocated_tail = NULL;
+
+	if (size == 0) {
+		return;
+	}
+
+	/* size is the usable heap, so also allocate room for the first MCB */
+	block = (struct mcb *)kmalloc(size + sizeof(struct mcb), 0, NULL);
+	if (block == NULL) {
+		return;
+	}
+
+	block->start = (void *)(block + 1);
+	block->size = size;
+	block->next = NULL;
+	block->prev = NULL;
+	mcb_insert(&free_head, &free_tail, block);
+}
