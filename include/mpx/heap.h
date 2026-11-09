@@ -15,6 +15,8 @@ struct mcb {
 };
 
 void initialize_heap(size_t size);
+/* return 0 on success, -1 unless address is an allocated block start. */
+int free_memory(void *address);
 void mcb_insert(struct mcb **head, struct mcb **tail, struct mcb *block);
 int mcb_remove(struct mcb **head, struct mcb **tail, struct mcb *block);
 struct mcb *mcb_free_head(void);

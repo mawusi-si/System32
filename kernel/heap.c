@@ -86,6 +86,42 @@ struct mcb *mcb_allocated_head(void)
 	return allocated_head;
 }
 
+int free_memory(void *address)
+{
+	struct mcb *block = allocated_head;
+	struct mcb *neighbor;
+
+	if (address == NULL) {
+		return -1;
+	}
+
+	//search known blocks rather than deferencing an untrusted address
+	while (block != NULL && block->start != address) {
+		block = block->next;
+	}
+
+	if (block == NULL || mcb_remove(&allocated_head, &allocated_tail, block) != 0) {
+		return -1;
+	}
+
+	mcb_insert(&free_head, &free_tail, block);
+
+	neighbor = block->prev;
+	if (neighbor != NULL && (char *)neighbor->start + neighbor->size == (char *) block) {
+		mcb_remove(&free_head, &free_tail, block);
+		neighbor-> size += sizeof(struct mcb) + block->size;
+		block = neighbor;
+	}
+
+	neighbor = block->next;
+	if (neighbor != NULL && (char *)block->start + block->size == (char *)neighbor) {
+		mcb_remove(&free_head, &free_tail, neighbor);
+		block->size += sizeof(struct mcb) + neighbor->size;
+	}
+
+	return 0;
+}
+
 void initialize_heap(size_t size)
 {
 	struct mcb *block;

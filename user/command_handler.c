@@ -707,6 +707,55 @@ static void cmd_show_free(void)
 	}
 }
 
+static void cmd_free_memory(const char *args)
+{
+	unsigned int address = 0;
+	int digits = 0;
+
+	if (args[0] == '0' && (args[1] == 'x' || args[1] == 'X')) {
+		args += 2;
+	}
+
+	while (*args != '\0' && *args != ' ') {
+		unsigned int digit;
+		char c = *args;
+
+		if(c >= '0' && c <= '9') {
+			digit = (unsigned int)(c - '0');
+		} else if (c >= 'a' && c <= 'f') {
+			digit = (unsigned int)(c - 'a' + 10);
+		} else if (c >= 'A' && c <= 'F') {
+			digit = (unsigned int)(c - 'A' + 10);
+		} else {
+			break;
+		}
+
+	if (++digits > 8) {
+		break;
+	}
+
+	address = address * 16 + digit;
+	args++;
+	}
+
+	while (*args == ' ') {
+		args++;
+	}
+
+	if (digits == 0 || digits > 8 || *args != '\0') {
+		print("Usage: free memory <hex-address>     "
+			 "(example: free memory 0x00100000)\r\n");
+			return;
+		}
+
+	if (free_memory((void *)(unsigned long)address) != 0) {
+		print("Error: address is not the start of an allocated block.\r\n");
+		return;
+	}
+
+	print("Memory freed successfully.\r\n");
+}
+
 static void cmd_loadr3(int suspended)
 {
 	int i;
@@ -831,6 +880,9 @@ static void cmd_help(const char *args)
     } else if (match(args, "show allocated memory")) {
             print("show allocated memory - Show each allocated heap block.\r\n"
                   "Usage: show allocated memory\r\n");
+	} else if (match(args, "free memory")) {
+		print("free memory - Free an allocated block and merge adjacent free blocks.\r\n"
+		    "Usage: free memory <hex-address>\r\n");
     } else if (match(args, "show free memory")) {
             print("show free memory - Show each free heap block.\r\n"
                   "Usage: show free memory\r\n");
@@ -877,6 +929,7 @@ static void cmd_help(const char *args)
 		      "  show blocked                  Show blocked PCBs\r\n"
 		      "  show all                      Show all PCBs\r\n"
 		      "  show allocated memory         Show allocated heap blocks\r\n"
+			  "  free memory <hex-address>     Free an allocated heap block\r\n"
 		      "  show free memory              Show free heap blocks\r\n"
 		      "  get time                      Show the current time\r\n"
 		      "  set time hh:mm:ss             Set the current time\r\n"
@@ -928,7 +981,7 @@ static int cmd_shutdown(void)
 	}
 	if (clear_queue(pcb_suspended_blocked_head) != 0){
 		return 0;
-	}	
+	}
 	print("Exiting command handler...\r\n");
 
 	return 1;
@@ -989,6 +1042,8 @@ void command_handler(void)
 			cmd_show_all();
 		} else if (match(line, "show allocated memory") != 0){
 			cmd_show_allocated();
+		} else if ((args = match(line, "free memory")) != 0){
+			cmd_free_memory(args);
 		} else if (match(line, "show free memory") != 0){
 			cmd_show_free();
 
