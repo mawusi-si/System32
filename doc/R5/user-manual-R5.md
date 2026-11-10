@@ -1,28 +1,65 @@
 # MPX R5 — User Manual
-**Project:** MPX Operating System  
+
+**System32 — MPX Operating System**  
+**West Virginia University | CS 450: Operating Systems Structure**
 
 **Module:** R5 — Memory Management  
+**Version:** R5 1.0 (Phase 1)  
+**Date:** November 10, 2026  
+**Release:** Standalone memory manager, before Phase 2 integration
 
-**Course:** CS 450 — Operating Systems Structure  
+**Team:** System32 — Finan, Jake, Tyler, Mawusi  
+**Prepared for:** CS 450 Module R5 assessment
 
-**Version:** R5 1.0  
-
-**Date:** November 10, 2026
+*This version documents tested Phase 1 behavior. Phase 2 changes and regression tests are not yet verified.*
 
 ---
+
+<div style="break-after: page; page-break-after: always;"></div>
+
 ## Table of Contents
 
 - [1. Introduction](#1-introduction)
 - [2. Starting and Exiting MPX](#2-starting-and-exiting-mpx)
+  - [2.1 Build and Start](#21-build-and-start)
+  - [2.2 Leaving MPX](#22-leaving-mpx)
 - [3. Understanding Processes and Queues](#3-understanding-processes-and-queues)
+  - [3.1 System and user processes](#31-system-and-user-processes)
+  - [3.2 Process states](#32-process-states)
+  - [3.3 The four PCB queues](#33-the-four-pcb-queues)
+  - [3.4 Cooperative scheduling](#34-cooperative-scheduling)
 - [4. Command Reference](#4-command-reference)
+  - [4.1 R5 quick-start sequence (Phase 1)](#41-r5-quick-start-sequence-phase-1)
 - [5. Loading and Managing Test Processes](#5-loading-and-managing-test-processes)
+  - [5.1 Load all five demonstration processes](#51-load-all-five-demonstration-processes)
+  - [5.2 Load the processes suspended](#52-load-the-processes-suspended)
+  - [5.3 Work with individual processes](#53-work-with-individual-processes)
+  - [5.4 Change priority or delete a process](#54-change-priority-or-delete-a-process)
+  - [5.5 Protected system processes](#55-protected-system-processes)
 - [6. Creating and Using Alarms](#6-creating-and-using-alarms)
+  - [6.1 Alarm command format](#61-alarm-command-format)
+  - [6.2 Check the MPX clock first](#62-check-the-mpx-clock-first)
+  - [6.3 Multiple independent alarms](#63-multiple-independent-alarms)
+  - [6.4 Immediate alarms for testing](#64-immediate-alarms-for-testing)
+  - [6.5 Check alarm cleanup](#65-check-alarm-cleanup)
+  - [6.6 Invalid alarm input](#66-invalid-alarm-input)
 - [7. Viewing and Managing PCB Queues](#7-viewing-and-managing-pcb-queues)
+  - [7.1 Display Ready queues](#71-display-ready-queues)
+  - [7.2 Display Blocked queues](#72-display-blocked-queues)
+  - [7.3 Display everything](#73-display-everything)
+  - [7.4 Inspect an individual PCB](#74-inspect-an-individual-pcb)
 - [8. Date, Time, and Other Commands](#8-date-time-and-other-commands)
+  - [8.1 Read and set time](#81-read-and-set-time)
+  - [8.2 Read and set date](#82-read-and-set-date)
+  - [8.3 Get assistance and version details](#83-get-assistance-and-version-details)
 - [9. Shutdown Procedure](#9-shutdown-procedure)
 - [10. Troubleshooting and Known Limitations](#10-troubleshooting-and-known-limitations)
 - [11. Verification Examples](#11-verification-examples)
+  - [11.1 Dispatcher and queues](#111-dispatcher-and-queues)
+  - [11.2 Alarm execution](#112-alarm-execution)
+  - [11.3 Suspension and resumption](#113-suspension-and-resumption)
+  - [11.4 System-process protection](#114-system-process-protection)
+  - [11.5 Clean shutdown](#115-clean-shutdown)
 - [12. R5 Memory Management — Phase 1](#12-r5-memory-management--phase-1)
   - [12.1 Purpose and Initial State](#121-purpose-and-initial-state)
   - [12.2 Phase 1 Command Reference](#122-phase-1-command-reference)
@@ -31,6 +68,8 @@
   - [12.5 Errors and Reuse](#125-errors-and-reuse)
   - [12.6 Phase 1 Verification Summary](#126-phase-1-verification-summary)
 - [13. Phase 2 Command Changes — Pending](#13-phase-2-command-changes--pending)
+
+<div style="break-after: page; page-break-after: always;"></div>
 
 ## 1. Introduction
 
@@ -146,6 +185,23 @@ Enter `help` to display the supported commands; enter `help <command>` for help 
 | `shutdown` | Ask for confirmation, then shut down MPX. |
 
 **Important:** The R5 command handler has no separate user-facing `yield` command; it yields automatically. The `allocate memory` and `free memory` commands are available only in Phase 1.
+
+### 4.1 R5 quick-start sequence (Phase 1)
+
+At the `MPX>` prompt, run:
+
+```text
+show free memory
+show allocated memory
+allocate memory 100
+show allocated memory
+show free memory
+```
+
+Record the hexadecimal address printed by `allocate memory 100`, then enter `free memory <that-hex-address>` and inspect both lists again. The displayed address can vary between QEMU runs. If the heap has not been used, `show free memory` initially reports one 50,000-byte block and `show allocated memory` displays no entries.
+
+**Errors:** A zero or too-large allocation request prints an error; freeing an invalid address or a previously freed block reports that it is not the start of an allocated block. Neither command prints an MCB address; use the returned **usable block address**.
+
 
 ## 5. Loading and Managing Test Processes
 ### 5.1 Load all five demonstration processes
