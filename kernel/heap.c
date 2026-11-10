@@ -147,3 +147,66 @@ void initialize_heap(size_t size)
 	block->prev = NULL;
 	mcb_insert(&free_head, &free_tail, block);
 }
+
+/*
+*allocate memory using first-fit
+*
+*Returns:
+*	Pointer to usable memory on success
+*	NULL on failure
+*/
+
+void *allocate_memory(size_t size)
+{
+	struct mcb *current;
+	struct mcb *remaining;
+	size_t requested;
+
+	if (size == 0){
+		return NULL;
+	}
+
+	if (size > (size_t)-1 - 7){
+		return NULL;
+	}
+
+	requested = (size + 7) & ~(size_t)7;
+
+	current = free_head;
+
+	while (current != NULL){
+		if (current->size >= requested){
+			break;
+		}
+
+		current = current->next;
+	}
+
+	if (current == NULL){
+		return NULL;
+	}
+
+	if (current->size -requested > sizeof(struct mcb)){
+		remaining = (struct mcb *)
+			((unsigned char *) current->start + requested);
+
+		remaining->start = (void *)(remaining +1);
+		remaining->size =
+			current->size - requested - sizeof(struct mcb);
+		
+		remaining->next = NULL;
+		remaining->prev = NULL;
+
+		mcb_remove(&free_head, &free_tail, current);
+
+		current->size = requested;
+
+		mcb_insert(&free_head, &free_tail, remaining);
+	} else {
+		mcb_remove(&free_head, &free_tail, current);
+	}
+
+	mcb_insert(&allocated_head, &allocated_tail, current);
+
+	return current->start;
+}

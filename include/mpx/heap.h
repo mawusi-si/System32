@@ -21,5 +21,6 @@ void mcb_insert(struct mcb **head, struct mcb **tail, struct mcb *block);
 int mcb_remove(struct mcb **head, struct mcb **tail, struct mcb *block);
 struct mcb *mcb_free_head(void);
 struct mcb *mcb_allocated_head(void);
+void *allocate_memory(size_t size);
 
 #endif

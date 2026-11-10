@@ -110,6 +110,40 @@ static int parse_one_number(const char *s, int *value)
 	return 1;
 }
 
+static int parse_memory_size(const char *args, size_t *size)
+{
+	size_t value = 0;
+	size_t digit;
+	int found = 0;
+
+	while (*args == ' '){
+		args++;
+	}
+
+	while (*args >= '0' && *args <= '9'){
+		digit = (size_t)(*args - '0');
+
+		if (value > ((size_t)-1 - digit) / 10){
+			return 0;
+		}
+
+		value = value * 10 + digit;
+		found = 1;
+		args++;
+	}
+
+	while (*args == ' '){
+		args++;
+	}
+
+	if (!found || *args != '\0' || value == 0){
+		return 0;
+	}
+
+	*size = value;
+	return 1;
+}
+
 static int is_leap_year(int full_year)
 {
 	if (full_year % 400 == 0) {
@@ -707,6 +741,30 @@ static void cmd_show_free(void)
 	}
 }
 
+static void cmd_allocate_memory(const char *args)
+{
+	size_t size;
+	void *address;
+
+	if (!parse_memory_size(args, &size)){
+		print("Error: invalid memory size. \r\n");
+		print("Usage: allocare memory <size>\r\n");
+		return;
+	}
+
+	address = allocate_memory(size);
+
+	if (address == NULL){
+		print("Error: memory allocation failed.\r\n");
+		return;
+	}
+
+	print("Memory allocated successfully.\r\n");
+	print("Address: ");
+	print_hex(address);
+	print("\r\n");
+}
+
 static void cmd_free_memory(const char *args)
 {
 	unsigned int address = 0;
@@ -935,7 +993,8 @@ static void cmd_help(const char *args)
 		      "  set time hh:mm:ss             Set the current time\r\n"
 		      "  get date                      Show the current date\r\n"
 		      "  set date mm/dd/yy             Set the current date\r\n"
-		      "  shutdown                      Halt MPX (asks for confirmation)\r\n");
+		      "  shutdown                      Halt MPX (asks for confirmation)\r\n"
+			  "  allocate memory <size>		  Allocate heap memory\r\n	");
 	}
 }
 
@@ -1046,7 +1105,8 @@ void command_handler(void)
 			cmd_free_memory(args);
 		} else if (match(line, "show free memory") != 0){
 			cmd_show_free();
-
+		} else if ((args = match(line, "allocate memory")) != 0){
+			cmd_allocate_memory(args);
 		} else if (match(line, "get time") != 0) {
 			cmd_get_time();
 		} else if ((args = match(line, "set time")) != 0) {
