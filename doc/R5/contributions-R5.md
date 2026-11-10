@@ -1,52 +1,88 @@
+
 # MPX R5 — Team Contributions
 
 **System32 — MPX Operating System**  
 **West Virginia University | CS 450: Operating Systems Structure**  
 **Module:** R5 — Memory Management  
 **Date:** November 10, 2026  
-**Scope:** Phase 1 completed work; Phase 2 not yet verified
+**Scope:** Phase 1 and Phase 2
 
 ---
 
-## Contribution Summary
+## 1. Contribution Summary
 
-| Member | R5 responsibility | Phase 1 evidence |
-|---|---|---|
-| Mawusi | Heap structures, initialization, free/allocated lists, list-display commands | Commit `1ec609c`; implementation reviewed and initial heap observed |
-| Jake | First-fit allocation, block splitting, Allocate Memory command | Commit `b25f25e`; allocation and error cases tested |
-| Tyler | Freeing, adjacent-block merging, Free Memory command | Commit `ae9e8d2`; deallocation and invalid/double-free cases tested |
-| Finan | Integration verification, Phase 1 testing, version and text corrections, documentation | QEMU test transcript and documentation updates |
+| Member | Main Contributions |
+|---|---|
+| Mawusi | Heap initialization, Memory Control Blocks (MCBs), free and allocated lists, and Show Memory commands |
+| Jake | Memory allocation, first-fit algorithm, block splitting, and Allocate Memory command |
+| Tyler | Memory deallocation, merging free blocks, and Free Memory command |
+| Finan | Integration, testing, documentation, and release preparation |
 
-## Mawusi — Heap Initialization and Structures
+## 2. Mawusi — Heap Initialization and Structures
 
-- Implemented the Memory Control Block (MCB) with usable start address, size, and doubly linked list pointers.
-- Created the free and allocated lists and the block insertion/removal helpers.
-- Implemented `initialize_heap(size_t)` using `kmalloc()` and added `initialize_heap(50000)` during MPX module initialization.
-- Implemented `show free memory` and `show allocated memory` commands.
+- Implemented the Memory Control Block (MCB) structure.
+- Created the free and allocated memory lists.
+- Implemented `initialize_heap()` and initialized the 50,000-byte heap.
+- Implemented the `show allocated memory` and `show free memory` commands.
 
-## Jake — Memory Allocation
+## 3. Jake — Memory Allocation
 
-- Implemented `allocate_memory(size_t)` with first-fit search of the free list.
-- Added 8-byte request alignment, free-block splitting, and MCB/list updates.
-- Implemented the `allocate memory <size>` command with address display.
-- Added rejection for invalid or unsatisfiable requests.
+- Implemented `allocate_memory()` using the first-fit allocation algorithm.
+- Added 8-byte memory alignment and block splitting.
+- Implemented the Phase 1 `allocate memory` command.
+- Handled invalid allocation requests.
 
-## Tyler — Memory Deallocation
+## 4. Tyler — Memory Deallocation
 
-- Implemented `free_memory(void *)` with validation of allocated-block start addresses.
-- Returned freed blocks to the free list and coalesced adjacent free blocks.
-- Implemented the `free memory <hex-address>` command and error messages.
-- Handled invalid addresses and double-free attempts.
+- Implemented `free_memory()` to release allocated memory.
+- Added merging of adjacent free memory blocks.
+- Implemented the Phase 1 `free memory` command.
+- Handled invalid memory addresses and double-free attempts.
 
-## Finan — Testing and Documentation
+## 5. Finan — Integration, Testing, and Documentation
 
-- Reviewed the R5 implementation and verified the three teammates' functions were present in source.
-- Built the kernel and booted MPX using the project launch script, `./mpx.sh`.
-- Tested allocations of 100, 200, and 300 bytes; list displays; block splitting and 8-byte alignment.
-- Tested freeing, merging back into one 50,000-byte block, complete heap reuse, zero and oversized requests, invalid addresses, and double-free attempts.
-- Updated the MPX version string to R5 and corrected the Allocate Memory usage typo.
-- Organized release-specific documentation and prepared the R5 manuals and contributions record.
+### Phase 1
 
-## Phase 2 — Pending Work
+- Tested memory allocation, freeing, and error handling in QEMU.
+- Updated the version, organized the documentation, and pushed the `R5-Part1` tag.
 
-Phase 2 requires integration through `sys_set_heap_functions(allocate_memory, free_memory)`, removal of the user-facing Allocate and Free commands, retention of the two Show commands, and regression testing of R1–R4 functionality. **Do not credit this work as complete until implemented and tested.** Update this record after Phase 2 verification and the final tagged release.
+### Phase 2
+
+- Connected the heap manager to MPX and removed the Phase 1 Allocate/Free commands.
+- Tested processes, memory reuse, alarms, and shutdown; updated the manuals.
+
+## 6. Phase 2 Testing Results
+
+| Test | Result |
+|---|---|
+| MPX kernel build and boot | Passed |
+| Heap integration | Passed |
+| PCB and stack allocation | Passed |
+| Memory freeing and reuse | Passed |
+| Show Allocated Memory | Passed |
+| Show Free Memory | Passed |
+| Removal of Allocate/Free commands | Passed |
+| R3 process loading and scheduling | Passed |
+| R4 alarm functionality | Passed |
+| System-process protection | Passed |
+| System shutdown | Passed |
+
+## 7. Release Information
+
+**Phase 1 — `R5-Part1`**
+
+- Standalone memory manager.
+- Four memory management commands.
+- Tested, committed, tagged, and pushed.
+
+**Phase 2 — `R5-Part2`**
+
+- Memory manager integrated into MPX.
+- Allocate and Free commands removed.
+- Show Allocated and Show Free commands retained.
+- Integration and regression testing completed.
+- Final release pending.
+
+---
+
+**End of MPX R5 Team Contributions**

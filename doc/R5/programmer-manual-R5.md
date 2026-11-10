@@ -1,17 +1,17 @@
 # MPX R5 — Programmer's Manual
 
-**System32 — MPX Operating System**  
+**System32 — MPX Operating System**
 **West Virginia University | CS 450: Operating Systems Structure**
 
-**Module:** R5 — Memory Management  
-**Version:** R5 1.0 (Phase 1)  
-**Date:** November 10, 2026  
-**Release:** Standalone memory manager, before Phase 2 integration
+**Module:** R5 — Memory Management
+**Version:** R5 1.0 (Phase 2)
+**Date:** November 10, 2026
+**Release:** Integrated memory manager — final R5 build
 
-**Team:** System32 — Finan, Jake, Tyler, Mawusi  
+**Team:** System32 — Finan, Jake, Tyler, Mawusi
 **Prepared for:** CS 450 Module R5 assessment
 
-*This version documents tested Phase 1 behavior. Phase 2 changes and regression tests are not yet verified.*
+*Cumulative programmer reference: R1–R4 architecture, R5 Phase 1 heap algorithms and test evidence, and completed R5 Phase 2 integration, regression tests, and limitations. The `R5-Part1` tag preserves the standalone earlier state.*
 
 ---
 
@@ -73,28 +73,37 @@
   - [14.5 Phase 1 user-level test commands](#145-phase-1-user-level-test-commands)
   - [14.6 Observed Phase 1 test results — November 10, 2026](#146-observed-phase-1-test-results--november-10-2026)
   - [14.7 Implementation checks and remaining risks](#147-implementation-checks-and-remaining-risks)
-- [15. Phase 2 Integration Plan (Not Yet Tested)](#15-phase-2-integration-plan-not-yet-tested)
-- [16. Team Contributions — R5 Phase 1](#16-team-contributions--r5-phase-1)
+- [15. R5 Phase 2 — Kernel Integration and Verification](#15-r5-phase-2--kernel-integration-and-verification)
+  - [15.1 Registration and boot order](#151-registration-and-boot-order)
+  - [15.2 Library memory API](#152-library-memory-api)
+  - [15.3 Command-handler transition](#153-command-handler-transition)
+  - [15.4 Process allocation, free, and coalescing](#154-process-allocation-free-and-coalescing)
+  - [15.5 Integrated regression-test record](#155-integrated-regression-test-record)
+  - [15.6 Known limitations and follow-on testing](#156-known-limitations-and-follow-on-testing)
+- [16. Team Contributions — R5 Phases 1 and 2](#16-team-contributions--r5-phases-1-and-2)
 
 <div style="break-after: page; page-break-after: always;"></div>
 
 ## 1. Purpose and Scope
-Module R5 adds a standalone dynamic heap manager to the existing MPX operating system. The previous R4 release applied the cooperative dispatcher introduced in R3 to the command handler itself. The command handler is now a scheduled system process rather than a direct function call from `kmain()`. R4 also adds a lowest-priority idle process and user-created, independent alarm processes. R1 serial I/O and RTC features, R2 PCB queues, and R3 context switching remain in use.
 
-The R4 handout calls for (1) two system processes created by `kmain()`, (2) an automatically yielding command handler, (3) removal of the user-facing `yield` command, (4) shutdown via `sys_req(EXIT)`, and (5) alarms that run as separate ready, non-suspended processes, remain idle until due, then print and exit. Multiple alarm PCBs may share the same alarm entry function.
+Module R5 completes the existing MPX operating system through an integrated dynamic memory manager; it does not replace the earlier modules. This is a **cumulative technical manual**, retaining the R1 serial input/output and RTC pathways, R2 PCB structures and queues, R3 context switching, R4 scheduled command handler/idle/alarm processes, and the R5 heap manager used by their allocation and free paths.
 
-Sections 3–13 preserve the earlier R4 architecture and historical test findings. Section 14 documents the R5 Phase 1 source implementation and the runtime tests completed November 10, 2026. Phase 2 kernel integration and R1–R4 regression tests have not yet been completed; see Section 15.
+R4 converted the command handler into a schedulable system process instead of a direct call from `kmain()`, added a priority-9 idle process, and created independent alarm processes. Context switches remain cooperative: `IDLE` yields and `EXIT` terminates a process. The R5 addition maintains address-ordered free and allocated Memory Control Block lists, first-fit splitting, deallocation, and adjacent-block coalescing.
+
+Two test checkpoints are preserved: **Phase 1** initializes the standalone 50,000-byte heap and exposes four user-facing memory commands; **Phase 2** registers those functions with the system memory API before PCB creation, removes the direct Allocate/Free command interface, and keeps the two read-only display commands. Both phases were exercised on November 10, 2026, and the Phase 1 source state is preserved by the `R5-Part1` Git tag.
+
+**Section guide:** Sections 2–13 document the inherited architecture and its source-level mechanisms; Section 14 retains original Phase 1 algorithm/test history; Section 15 describes the verified Phase 2 implementation and integrated runtime results; Section 16 records responsibility at the feature level. Historical R4 limitations are distinguished from the present Phase 2 behavior rather than silently discarded.
 
 ## 2. Source File Map
 | File | Responsibility |
 | --- | --- |
-| `kernel/kmain.c` | Initializes MPX, creates `comhand` and `idle`, and starts dispatcher interrupt `0x60`. |
+| `kernel/kmain.c` | Initializes core facilities and the R5 heap, registers allocation/free callbacks, creates `comhand` and `idle`, and starts dispatcher interrupt `0x60`. |
 | `user/command_handler.c` | Command loop, automatic yield, alarm command, PCB management/display, and shutdown. |
 | `user/core.c` | Provides `sys_idle_process()` and the five R3 demonstration processes. |
 | `include/alarm.h` | Declares the alarm creation API. |
 | `user/alarm.c` | Parses alarms, allocates/initializes PCBs and contexts, checks RTC, prints messages, and exits. |
 | `include/mpx/pcb.h` | PCB and saved CPU-context definitions. |
-| `kernel/pcb.c` | PCB creation, validation, queue operations, and cleanup attempts. |
+| `kernel/pcb.c` | PCB creation/validation, process queues, and PCB/stack deallocation through `sys_free_mem()`. |
 | `kernel/sys_call.c` | Cooperative `IDLE`/`EXIT` dispatch operations inherited from R3. |
 | `kernel/sys_call_isr.s` | Assembly system-call/context-switch entry path. |
 | `kernel/rtc.c` | RTC time source used by alarms. |
@@ -102,8 +111,10 @@ Sections 3–13 preserve the earlier R4 architecture and historical test finding
 | `include/mpx/heap.h` | Declares MCB structure and heap manager interfaces added in R5. |
 | `kernel/heap.c` | Implements free/allocated lists, first-fit allocation, block splitting, freeing, and coalescing. |
 | `make/kernel.mk` | Includes the R5 heap implementation in the kernel build. |
+| `include/memory.h` | Declares `sys_set_heap_functions()`, `sys_alloc_mem()`, and `sys_free_mem()`. |
+| `lib/core.c` | Owns allocator function pointers, selection of registered allocation/free routines, and a pre-registration fallback. **Left unchanged** in Phase 2. |
 
-The exact interrupt-handler instructions were not re-inspected during this R4 review; its dispatch role is established by the R3 design and observed R4 execution.
+The exact interrupt-handler register push/pop sequence was inherited from the R3 implementation and was not newly audited for R5; repeated context switching and process exits were observed in the integrated Phase 2 build.
 
 ## 3. Runtime Architecture
 ### 3.1 Process classes and priorities
@@ -126,7 +137,14 @@ A running process voluntarily calls `sys_req(IDLE)` to give the dispatcher an op
 
 ## 4. Kernel Boot and System-Process Creation
 ### 4.1 Initialization sequence
-`kmain()` initializes serial I/O on `COM1`, GDT, IDT, interrupt request handlers, PIC, and virtual memory. After those kernel facilities are ready, Phase 1 calls `initialize_heap(50000)` in the MPX module-initialization section. It then creates the two R4 system processes and enters the dispatcher. The Phase 2 allocator hook is not yet enabled.
+`kmain()` initializes serial I/O on `COM1`, GDT, IDT, interrupt request handlers, PIC, and virtual memory. In the current Phase 2 source, after those core facilities are ready and **before any MPX system PCB is created**, it initializes and registers the R5 heap:
+
+```c
+initialize_heap(50000);
+sys_set_heap_functions(allocate_memory, free_memory);
+```
+
+It then creates the two R4 system processes and enters the dispatcher. **Historical difference:** the `R5-Part1` tag contains `initialize_heap(50000)` but does not register the allocator yet; its direct user commands were used for standalone testing.
 
 ### 4.2 `create_system_process()`
 The helper in `kernel/kmain.c` accepts the process name, C entry function, and priority. It calls `pcb_setup(name, SYSTEM_PROCESS, priority)`, initializes the saved context within the PCB's stack, marks the PCB Ready and not suspended, and calls `pcb_insert(p)`.
@@ -165,7 +183,7 @@ for (;;) {
 }
 ```
 
-The command loop handles process commands, alarm creation, RTC operations, help/version, shutdown, and four R5 Phase 1 memory commands. The `yield` command was removed from the displayed R4 command list, consistent with the assignment.
+The command loop handles process management, alarm creation, RTC operations, help/version, shutdown, and the **two retained R5 heap-list display commands**. Phase 1 included four heap commands, but the current Phase 2 command handler removes the direct Allocate/Free command handlers and their Help/dispatch entries. The `yield` command remains absent, consistent with R4 automatic yielding.
 
 ### 5.2 Running-process display
 `show all` prints a `RUNNING PROCESS` section using `current_process`, followed by Ready, Blocked, Suspended Ready, and Suspended Blocked queue headings. The `show_queue()` helper prints **No processes.** for an empty queue. This prevents the running PCB from being incorrectly presented as a fifth PCB queue.
@@ -264,7 +282,7 @@ Alarm at 18:03:35: First alarm test message
 Alarm at 18:04:18: Second alarm test message
 ```
 
-After the alarms completed, neither alarm PCB appeared in `show all`'s Ready queue. This validates independent scheduling, complete multiword messages, and logical PCB removal. It does **not** establish reclamation of allocated memory.
+After the historical R4 alarms completed, neither PCB remained in the Ready queue; that historical test established logical removal but **not** memory reclamation. In the R5 Phase 2 integrated QEMU run, two new alarms also completed, and the final free-heap value returned to its post-boot level after all user processes exited (Section 15).
 
 ## 8. Cooperative Dispatcher and Context Handling
 ### 8.1 Key state in `kernel/sys_call.c`
@@ -276,7 +294,7 @@ For `IDLE`, the dispatcher selects the next Ready PCB. If one exists and another
 This mechanism explains why successive `show all` commands advanced `proc1`–`proc5` and eventually allowed both alarm processes to execute.
 
 ### 8.3 `EXIT` operation
-For `EXIT`, the dispatcher attempts `pcb_free(current_process)`, clears its current pointer, and chooses the next Ready PCB. If none exists, it returns the saved original context. As detailed in Section 10, the historical R4 memory free path could not reclaim allocations without a registered heap allocator; this describes the R4 baseline, not verified R5 Phase 2 behavior.
+For `EXIT`, the dispatcher attempts `pcb_free(current_process)`, clears its current pointer, and chooses the next Ready PCB. If none exists, it returns the saved original context. The original R4 build had no registered heap-free callback; in R5 Phase 2, `sys_free_mem()` is connected to `free_memory()`, and completed-process reclamation was observed through heap-list snapshots.
 
 ### 8.4 ISR boundary
 `kernel/sys_call_isr.s` is the assembly interrupt entry/return mechanism for the system-call path. The precise register push/pop sequence is inherited from R3 and was not separately audited in the supplied R4 source excerpts. The R4 runtime did demonstrate repeated context switching and returns.
@@ -292,7 +310,7 @@ Shut down MPX? Type "yes" to confirm:
 It reads up to 16 bytes from serial input and accepts either `yes` or `y`. Other input prints `Shutdown cancelled.` and resumes the command loop. The message names `yes`, even though the implementation also accepts `y`.
 
 ### 9.2 Removing queued PCBs
-On confirmation, `cmd_shutdown()` calls `clear_queue()` for Ready, Blocked, Suspended Ready, and Suspended Blocked queues. That helper removes each PCB from its queue and calls `pcb_free(p)`. Errors removing a PCB abort the shutdown path. The return value from `pcb_free(p)` is not acted on in `clear_queue()`, consistent with the absence of a working registered deallocator in the original R4 build.
+On confirmation, `cmd_shutdown()` calls `clear_queue()` for Ready, Blocked, Suspended Ready, and Suspended Blocked queues. That helper removes each PCB from its queue and calls `pcb_free(p)`. Errors removing a PCB abort the shutdown path. The historical code does not act on every `pcb_free()` return value inside `clear_queue()`; the **current registered free routine** is nevertheless active for the PCB and stack cleanup paths. Shutdown behavior was re-verified in Phase 2.
 
 ### 9.3 Exiting the command handler
 On successful confirmation and queue clearing, the command handler prints `Exiting command handler...`, then uses `sys_req(EXIT)` to terminate its own execution. The retained kernel path logs shutdown and halt messages.
@@ -320,7 +338,7 @@ stack_result = sys_free_mem(p->stack);
 pcb_result = sys_free_mem(p);
 ```
 
-In the original R4 implementation, source comments stated that `sys_free_mem()` lacked a backing allocator and returned `-1`. Thus an exiting or removed PCB can vanish from scheduling queues while the allocated PCB/stack memory remains unreclaimed. Do not claim R5 system-level reclamation is fixed before Phase 2 runtime testing. A larger-volume or long-running alarm stress test could be affected by this limitation; such a test was not performed.
+In the original R4 implementation, `sys_free_mem()` lacked a registered deallocator and returned `-1`, so removing a PCB from a scheduling queue did not establish that its memory was actually released. **R5 Phase 2 addresses this specific limitation** by registering `free_memory()` before any system PCB is created. Its runtime test demonstrated that deleting `proc1` returned both its 48-byte PCB and 1,024-byte stack, and a subsequent reload reused the same addresses. After other R3 processes and two alarms exited, the free list returned to its initial post-boot state. These observations establish the tested use cases, not a full memory-leak audit or long-running stress guarantee.
 
 ### 10.3 Additional scope boundaries
 - R4 alarms are compared against a 24-hour clock, not stored as dated future events; midnight rollover to the next day is not supported by the inspected comparison.
@@ -396,10 +414,10 @@ When prompted, type `yes` once and press Enter. Verify `Exiting command handler.
 | Suspended PCB resumption | QEMU transcript | Verified for three PCBs |
 | System-process protection | QEMU transcript | Verified for `idle` |
 | Clean confirmed shutdown | QEMU transcript | Verified |
-| Actual PCB/stack memory reclamation | `pcb_free()` source review | **Not implemented in R4 baseline; R5 Phase 2 not yet verified** |
+| Actual PCB/stack memory reclamation | `pcb_free()` source review | **Unavailable in original R4 baseline; verified for tested R5 Phase 2 cases in Section 15** |
 
 ## 13. Maintenance Notes and Extension Points
-For R5, the remaining work is to register the tested allocator as the system heap manager, remove the Phase 1 allocate/free commands, and verify all paths that create and destroy PCBs and stacks. If alarm behavior is later required across midnight, track dates or implement an explicit next-day scheduling policy rather than relying only on seconds since midnight. Retain protection checks on system processes and rerun the R3 context-switching and R4 multi-alarm regression tests after dispatcher or PCB changes.
+R5 Phase 2 has registered the tested allocator, removed the Phase 1 mutation commands, and demonstrated PCB/stack allocation, cleanup, coalescing, and reuse in QEMU. Future maintenance should test memory exhaustion during PCB creation, longer repeated allocation/exit sequences, and free-list invariants under varied ordering. If alarms must be scheduled across midnight, track dates or implement an explicit next-day policy rather than comparing only seconds since midnight. Continue testing protected system processes and R3/R4 scheduling after any PCB, interrupt, or heap changes.
 
 The R5 submission requires two separate tagged releases. The R5 User Manual and Programmer's Manual PDFs belong in `documents/`; editable Markdown and contributions are maintained in `doc/R5/`.
 
@@ -411,7 +429,7 @@ The R5 submission requires two separate tagged releases. The R5 User Manual and 
 
 ### 14.2 Heap initialization
 
-`initialize_heap(size_t size)` resets both lists and calls `kmalloc(size + sizeof(struct mcb), 0, NULL)` to reserve the initial MCB and usable bytes. It sets `start` immediately after the MCB and inserts one block in the free list. `kernel/kmain.c` calls `initialize_heap(50000)` after virtual-memory initialization and before process setup. A successful fresh boot showed a single free block of 50,000 bytes and no allocated blocks.
+`initialize_heap(size_t size)` resets both lists and calls `kmalloc(size + sizeof(struct mcb), 0, NULL)` to reserve the initial MCB and usable bytes. It sets `start` immediately after the MCB and inserts one block in the free list. `kernel/kmain.c` calls `initialize_heap(50000)` after virtual-memory initialization and before process setup. **At the historical Phase 1 checkpoint**, a fresh boot showed a single free block of 50,000 bytes and an empty allocated list; **in integrated Phase 2**, the `comhand` and `idle` allocations consume blocks before the user sees the first prompt.
 
 ### 14.3 Allocation and splitting
 
@@ -427,10 +445,10 @@ A block contains its MCB header immediately before its usable payload. For the o
 
 | Command | Purpose | Phase 2 status |
 |---|---|---|
-| `allocate memory <size>` | Call `allocate_memory()` and print the usable address in hexadecimal | Remove from command handler |
-| `free memory <hex-address>` | Call `free_memory()` on the specified block | Remove from command handler |
-| `show allocated memory` | Display each allocated usable address (hex) and size (decimal) | Retain |
-| `show free memory` | Display each free usable address (hex) and size (decimal) | Retain |
+| `allocate memory <size>` | Call `allocate_memory()` and print the usable address in hexadecimal | **Removed** from Phase 2 |
+| `free memory <hex-address>` | Call `free_memory()` on the specified block | **Removed** from Phase 2 |
+| `show allocated memory` | Display each allocated usable address (hex) and size (decimal) | **Retained** in Phase 2 |
+| `show free memory` | Display each free usable address (hex) and size (decimal) | **Retained** in Phase 2 |
 
 The library routines do not print unspecified user I/O; the command handler owns user-facing messages.
 
@@ -455,30 +473,128 @@ These tests support the tested Phase 1 cases. They do not establish exhaustive c
 - **Free-list invariants:** Each MCB belongs to exactly one list; list links, head/tail pointers, and address ordering must remain consistent after every split or merge.
 - **Pointer arithmetic:** MCB adjacency checks use byte pointers (`char *`) and must compare addresses at block boundaries. The current sorted insertion uses relational comparison on `void *` pointers; while compiled by the project's toolchain, this is not a portable C pattern and merits review if the implementation changes.
 - **Error handling:** The observed tests covered zero-byte/oversized allocation, invalid free addresses, and double-free. They do **not** cover random operation sequences, simultaneous kernel allocation paths, or exhaustive memory corruption detection.
-- **Integration hazard:** Do not activate `sys_set_heap_functions()` before tagging Part 1; in Part 2 it must be registered immediately after heap initialization and before other MPX modules that allocate memory.
+- **Release separation:** The Phase 1 tag must remain an untouched standalone checkpoint. Phase 2 registers `sys_set_heap_functions()` immediately after heap initialization and before other MPX modules allocate memory; the observed `kmain.c` satisfies that ordering.
 
-## 15. Phase 2 Integration Plan (Not Yet Tested)
+## 15. R5 Phase 2 — Kernel Integration and Verification
 
-After preserving the Phase 1 Git tag, add the following **in `kernel/kmain.c`**, before initializing any other MPX modules that allocate memory:
+### 15.1 Registration and boot order
+
+The completed `kernel/kmain.c` places the following calls immediately together after the low-level VM setup and before `create_system_process()`:
 
 ```c
 initialize_heap(50000);
 sys_set_heap_functions(allocate_memory, free_memory);
 ```
 
-Remove the user-facing `allocate memory` and `free memory` command handlers and their Help entries, but keep `show allocated memory` and `show free memory` so the instructor can inspect active heap state. Build and boot, then rerun the R1–R4 command, PCB, scheduling, alarm, and shutdown regression tests. Check allocator behavior while processes/alarms are created and removed. Record actual results before describing Phase 2 as complete.
+Heap initialization uses `kmalloc()` once to obtain the raw backing reservation and constructs the initial MCB. Callback registration must occur **before** `pcb_setup()` allocates the `comhand` and `idle` PCBs/stacks. Otherwise, allocations performed through the old fallback could later be presented to the new `free_memory()` implementation even though those addresses are not tracked in the student-managed allocated list.
 
-**Status at document revision:** Phase 1 tested; Phase 2 integration, regression testing, and second release not yet verified.
+The remaining startup logic is retained: create `comhand` (system class, priority 0) and `idle` (system class, priority 9), prepare their initial saved contexts, and enter the cooperative dispatcher via software interrupt `0x60` with the `IDLE` operation. No replacement of the R3/R4 scheduler was required.
 
-## 16. Team Contributions — R5 Phase 1
+### 15.2 Library memory API
 
-The full individual contributions record is maintained in `doc/R5/contributions-R5.md`.
+The existing registration API in `include/memory.h` is:
 
-| Contributor | Work represented in Phase 1 |
+```c
+void sys_set_heap_functions(
+    void *(*alloc_fn)(size_t),
+    int (*free_fn)(void *));
+```
+
+`lib/core.c` maintains two function pointers and implements the routing:
+
+```c
+void *sys_alloc_mem(size_t size)
+{
+    return malloc_function ? malloc_function(size)
+                           : kmalloc(size, 0, NULL);
+}
+
+int sys_free_mem(void *ptr)
+{
+    return free_function ? free_function(ptr) : -1;
+}
+```
+
+When `sys_set_heap_functions(allocate_memory, free_memory)` is called, subsequent `sys_alloc_mem()` requests go to first-fit `allocate_memory()`, and `sys_free_mem()` invokes `free_memory()`. This allows the existing `kernel/pcb.c` allocation and freeing paths to use the R5 heap without modifying `lib/core.c` or rewriting the dispatcher.
+
+### 15.3 Command-handler transition
+
+The direct memory-mutation commands were **Phase 1-only testing tools**. Phase 2 removes `cmd_allocate_memory()`, `cmd_free_memory()`, the now-unused `parse_memory_size()` helper, their dispatch branches, and their Help entries. It preserves:
+
+- `cmd_show_allocated()` -> `mcb_allocated_head()` and `show_mcb()`;
+- `cmd_show_free()` -> `mcb_free_head()` and `show_mcb()`;
+- `print_hex()` for usable block addresses; and
+- the inherited R1–R4 commands (process management, alarms, RTC, help, version, shutdown).
+
+The integrated QEMU run confirmed that `allocate memory 100` and `free memory 0x12345678` are no longer recognized, while both Show Memory commands still display blocks. The kernel reports `MPX R5 1.0` at boot.
+
+### 15.4 Process allocation, free, and coalescing
+
+The first integrated heap snapshot, taken after boot, showed **four allocations**: 48-byte PCB, 1,024-byte stack, 48-byte PCB, and 1,024-byte stack, corresponding to the two R4 system processes.
+
+```text
+MPX> show allocated memory
+Start address: 0x0D000010
+Size: 48
+Start address: 0x0D000050
+Size: 1024
+Start address: 0x0D000460
+Size: 48
+Start address: 0x0D0004A0
+Size: 1024
+
+MPX> show free memory
+Start address: 0x0D0008B0
+Size: 47792
+```
+
+Five suspended R3 processes were created through `loadr3 suspended`; the free list decreased to 42,272 bytes as ten additional PCB/stack blocks were allocated. Their process metadata and stacks were visible in the allocated list.
+
+Deleting `proc1` freed the original 48-byte block at `0x0D0008B0` and its 1,024-byte stack at `0x0D0008F0`. The reclaimed contiguous region became **one free block of 1,088 bytes** at `0x0D0008B0`; that figure includes the 16-byte header eliminated when the two freed blocks were coalesced. Reloading `proc1` allocated at **the same two addresses**. This directly exercised free-list insertion, adjacent-block coalescing, and first-fit reuse through the existing PCB lifecycle.
+
+After the resumed R3 processes and the two alarm processes finished, the free list returned to a **single 47,792-byte block at `0x0D0008B0`**, matching the post-boot state while the two system processes remained allocated. Thus the tested process/stack allocations were recovered; this is not a claim that an arbitrary stress workload was run.
+
+### 15.5 Integrated regression-test record
+
+The following observations came from the Phase 2 QEMU run on **November 10, 2026**:
+
+| Feature / check | Observed evidence | Status |
+|---|---|---|
+| Compile, link, and boot | `make` produced `kernel.bin`; `./mpx.sh` started MPX | Passed |
+| Version and Help | Displayed `MPX R5 1.0` and Phase 2 command list | Passed |
+| Direct memory mutation interface removed | Both former Allocate/Free commands unrecognized | Passed |
+| Heap-list display functions | Both Show Memory commands produced valid lists | Passed |
+| Internal PCB/stack allocations | Four initial system blocks, followed by ten R3 blocks | Passed |
+| Allocation/free/coalescing/reuse | Deleted then reloaded `proc1` at same addresses | Passed |
+| Suspended process management | `loadr3 suspended` loaded five; `resume all` resumed four remaining | Passed |
+| Cooperative dispatcher | `proc1`–`proc5` executed across command prompts and exited | Passed |
+| RTC | `get time` and `get date` returned observed time/date | Passed |
+| Two independent R4 alarms | `alarm000` and `alarm001` printed separate full messages | Passed |
+| System-process protection | Block, suspend, delete, priority change rejected for `idle` | Passed |
+| Memory restoration after process exits | One 47,792-byte free block (post-boot amount) | Passed |
+| Clean confirmed shutdown | `yes` caused final shutdown/halt logs and returned to host terminal | Passed |
+
+The two alarm events were observed at **19:53:40**, with messages `R5 first alarm test` and `R5 second alarm test`. Both alarm PCBs were later absent from the queue display. The final heap-restoration snapshot supports their cleanup alongside the other processes.
+
+### 15.6 Known limitations and follow-on testing
+
+- **Cooperative, not preemptive scheduling:** the command handler and other processes must yield or exit to allow subsequent dispatch.
+- **Time-of-day alarms:** targets that are already earlier than the RTC's current time are immediately due; no next-day recurrence or midnight rollover policy is implemented.
+- **First-fit behavior:** the verified sequence shows correct reuse and merging, but not exhaustive fragmentation or adversarial allocation patterns.
+- **Memory exhaustion and failure paths:** a large-volume process creation/exit stress test and arbitrary corrupt-pointer scenarios were not performed.
+- **Source portability:** the existing heap insertion's relational ordering of generic pointers is toolchain-dependent; when porting beyond the project's 32-bit environment, use explicit integer-address or typed byte-pointer comparisons as appropriate.
+
+Keep the `R5-Part1` and `R5-Part2` tags separate; PDFs of the cumulative User and Programmer manuals and contributions belong in the repository `documents/` directory, with editable Markdown in `doc/R5/`.
+
+## 16. Team Contributions — R5 Phases 1 and 2
+
+Detailed attribution is maintained in `doc/R5/contributions-R5.md`.
+
+| Contributor | Work |
 |---|---|
-| Mawusi | Heap/MCB initialization, memory lists and helpers, `show free memory` and `show allocated memory` commands |
-| Jake | First-fit allocation, block splitting, allocate command, invalid-request handling |
-| Tyler | Deallocation, adjacent-block merging, free command, invalid-address and double-free handling |
-| Finan | Reviewed teammates' code, ran QEMU allocation/free/error tests, updated version/help text, organized and revised R5 documentation |
+| Mawusi | MCB structure, heap initialization, free/allocated lists and display commands |
+| Jake | First-fit allocation, alignment/splitting, Phase 1 Allocate command |
+| Tyler | Free validation and adjacent-block merging, Phase 1 Free command |
+| Finan | Phase 1 testing and documentation; Phase 2 allocator registration, direct-command cleanup, system regression testing, and release documentation |
 
-**Phase 2 integration and regression testing have not yet been credited as completed work.** Update this section and the contributions file after those tasks are performed and verified.
+The **`R5-Part1` tag** is already preserved. The final integrated **`R5-Part2` tag/release** is prepared only after the Phase 2 source and documentation are finalized.

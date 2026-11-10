@@ -110,39 +110,7 @@ static int parse_one_number(const char *s, int *value)
 	return 1;
 }
 
-static int parse_memory_size(const char *args, size_t *size)
-{
-	size_t value = 0;
-	size_t digit;
-	int found = 0;
 
-	while (*args == ' '){
-		args++;
-	}
-
-	while (*args >= '0' && *args <= '9'){
-		digit = (size_t)(*args - '0');
-
-		if (value > ((size_t)-1 - digit) / 10){
-			return 0;
-		}
-
-		value = value * 10 + digit;
-		found = 1;
-		args++;
-	}
-
-	while (*args == ' '){
-		args++;
-	}
-
-	if (!found || *args != '\0' || value == 0){
-		return 0;
-	}
-
-	*size = value;
-	return 1;
-}
 
 static int is_leap_year(int full_year)
 {
@@ -741,78 +709,9 @@ static void cmd_show_free(void)
 	}
 }
 
-static void cmd_allocate_memory(const char *args)
-{
-	size_t size;
-	void *address;
 
-	if (!parse_memory_size(args, &size)){
-		print("Error: invalid memory size. \r\n");
-		print("Usage: allocate memory <size>\r\n");
-		return;
-	}
 
-	address = allocate_memory(size);
 
-	if (address == NULL){
-		print("Error: memory allocation failed.\r\n");
-		return;
-	}
-
-	print("Memory allocated successfully.\r\n");
-	print("Address: ");
-	print_hex(address);
-	print("\r\n");
-}
-
-static void cmd_free_memory(const char *args)
-{
-	unsigned int address = 0;
-	int digits = 0;
-
-	if (args[0] == '0' && (args[1] == 'x' || args[1] == 'X')) {
-		args += 2;
-	}
-
-	while (*args != '\0' && *args != ' ') {
-		unsigned int digit;
-		char c = *args;
-
-		if(c >= '0' && c <= '9') {
-			digit = (unsigned int)(c - '0');
-		} else if (c >= 'a' && c <= 'f') {
-			digit = (unsigned int)(c - 'a' + 10);
-		} else if (c >= 'A' && c <= 'F') {
-			digit = (unsigned int)(c - 'A' + 10);
-		} else {
-			break;
-		}
-
-	if (++digits > 8) {
-		break;
-	}
-
-	address = address * 16 + digit;
-	args++;
-	}
-
-	while (*args == ' ') {
-		args++;
-	}
-
-	if (digits == 0 || digits > 8 || *args != '\0') {
-		print("Usage: free memory <hex-address>     "
-			 "(example: free memory 0x00100000)\r\n");
-			return;
-		}
-
-	if (free_memory((void *)(unsigned long)address) != 0) {
-		print("Error: address is not the start of an allocated block.\r\n");
-		return;
-	}
-
-	print("Memory freed successfully.\r\n");
-}
 
 static void cmd_loadr3(int suspended)
 {
@@ -938,9 +837,6 @@ static void cmd_help(const char *args)
     } else if (match(args, "show allocated memory")) {
             print("show allocated memory - Show each allocated heap block.\r\n"
                   "Usage: show allocated memory\r\n");
-	} else if (match(args, "free memory")) {
-		print("free memory - Free an allocated block and merge adjacent free blocks.\r\n"
-		    "Usage: free memory <hex-address>\r\n");
     } else if (match(args, "show free memory")) {
             print("show free memory - Show each free heap block.\r\n"
                   "Usage: show free memory\r\n");
@@ -987,14 +883,12 @@ static void cmd_help(const char *args)
 		      "  show blocked                  Show blocked PCBs\r\n"
 		      "  show all                      Show all PCBs\r\n"
 		      "  show allocated memory         Show allocated heap blocks\r\n"
-			  "  free memory <hex-address>     Free an allocated heap block\r\n"
 		      "  show free memory              Show free heap blocks\r\n"
 		      "  get time                      Show the current time\r\n"
 		      "  set time hh:mm:ss             Set the current time\r\n"
 		      "  get date                      Show the current date\r\n"
 		      "  set date mm/dd/yy             Set the current date\r\n"
-		      "  shutdown                      Halt MPX (asks for confirmation)\r\n"
-			  "  allocate memory <size>		  Allocate heap memory\r\n	");
+		      "  shutdown                      Halt MPX (asks for confirmation)\r\n");
 	}
 }
 
@@ -1101,12 +995,8 @@ void command_handler(void)
 			cmd_show_all();
 		} else if (match(line, "show allocated memory") != 0){
 			cmd_show_allocated();
-		} else if ((args = match(line, "free memory")) != 0){
-			cmd_free_memory(args);
 		} else if (match(line, "show free memory") != 0){
 			cmd_show_free();
-		} else if ((args = match(line, "allocate memory")) != 0){
-			cmd_allocate_memory(args);
 		} else if (match(line, "get time") != 0) {
 			cmd_get_time();
 		} else if ((args = match(line, "set time")) != 0) {

@@ -121,6 +121,7 @@ void kmain(void)
 	// Module specific initialization -- not all modules require this.
 	klogv(COM1, "Initializing MPX modules...");
 	initialize_heap(50000);
+    sys_set_heap_functions(allocate_memory, free_memory);
 
 	if (create_system_process("comhand", command_handler, 0) != 0){
 		klogv(COM1, "Failed to create command handler.");

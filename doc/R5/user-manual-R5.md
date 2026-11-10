@@ -1,17 +1,17 @@
 # MPX R5 — User Manual
 
-**System32 — MPX Operating System**  
+**System32 — MPX Operating System**
 **West Virginia University | CS 450: Operating Systems Structure**
 
-**Module:** R5 — Memory Management  
-**Version:** R5 1.0 (Phase 1)  
-**Date:** November 10, 2026  
-**Release:** Standalone memory manager, before Phase 2 integration
+**Module:** R5 — Memory Management
+**Version:** R5 1.0 (Phase 2)
+**Date:** November 10, 2026
+**Release:** Integrated memory manager — final R5 build
 
-**Team:** System32 — Finan, Jake, Tyler, Mawusi  
+**Team:** System32 — Finan, Jake, Tyler, Mawusi
 **Prepared for:** CS 450 Module R5 assessment
 
-*This version documents tested Phase 1 behavior. Phase 2 changes and regression tests are not yet verified.*
+*Cumulative manual covering R1–R4 features, R5 Phase 1 historical testing, and verified R5 Phase 2 functionality. The `R5-Part1` tag preserves the Phase 1 user commands; this manual describes the integrated `R5-Part2` build.*
 
 ---
 
@@ -29,7 +29,8 @@
   - [3.3 The four PCB queues](#33-the-four-pcb-queues)
   - [3.4 Cooperative scheduling](#34-cooperative-scheduling)
 - [4. Command Reference](#4-command-reference)
-  - [4.1 R5 quick-start sequence (Phase 1)](#41-r5-quick-start-sequence-phase-1)
+  - [4.1 R5 Phase 2 quick-start (current build)](#41-r5-phase-2-quick-start-current-build)
+  - [4.2 Historical Phase 1 quick-start (`R5-Part1` only)](#42-historical-phase-1-quick-start-r5-part1-only)
 - [5. Loading and Managing Test Processes](#5-loading-and-managing-test-processes)
   - [5.1 Load all five demonstration processes](#51-load-all-five-demonstration-processes)
   - [5.2 Load the processes suspended](#52-load-the-processes-suspended)
@@ -60,33 +61,35 @@
   - [11.3 Suspension and resumption](#113-suspension-and-resumption)
   - [11.4 System-process protection](#114-system-process-protection)
   - [11.5 Clean shutdown](#115-clean-shutdown)
-- [12. R5 Memory Management — Phase 1](#12-r5-memory-management--phase-1)
+- [12. R5 Memory Management — Phase 1 (Historical `R5-Part1` Release)](#12-r5-memory-management--phase-1-historical-r5-part1-release)
   - [12.1 Purpose and Initial State](#121-purpose-and-initial-state)
   - [12.2 Phase 1 Command Reference](#122-phase-1-command-reference)
   - [12.3 Example: Allocate and Inspect Blocks](#123-example-allocate-and-inspect-blocks)
   - [12.4 Example: Freeing and Merging Blocks](#124-example-freeing-and-merging-blocks)
   - [12.5 Errors and Reuse](#125-errors-and-reuse)
   - [12.6 Phase 1 Verification Summary](#126-phase-1-verification-summary)
-- [13. Phase 2 Command Changes — Pending](#13-phase-2-command-changes--pending)
+- [13. R5 Phase 2 — Integrated Memory Management](#13-r5-phase-2--integrated-memory-management)
+  - [13.1 What changed between the releases](#131-what-changed-between-the-releases)
+  - [13.2 Read heap lists at boot](#132-read-heap-lists-at-boot)
+  - [13.3 Load, delete, and reuse process memory](#133-load-delete-and-reuse-process-memory)
+  - [13.4 Test R4 process scheduling and alarms](#134-test-r4-process-scheduling-and-alarms)
+  - [13.5 Phase 2 verification results](#135-phase-2-verification-results)
+  - [13.6 Limits of the verification](#136-limits-of-the-verification)
 
 <div style="break-after: page; page-break-after: always;"></div>
 
 ## 1. Introduction
 
-MPX is an educational operating system developed for CS 450 at West Virginia University. **Module R5 adds a heap manager for dynamic memory allocation and deallocation** while retaining the command handler, process control, dispatcher, and independent alarms introduced in R1–R4.
+MPX is the educational operating system developed by Team System32 for CS 450 at West Virginia University. **R5 builds on, rather than replaces, the R1–R4 operating system.** This manual therefore includes the retained serial/RTC commands, processes and queues, context switching, cooperative scheduling, alarms, system-process protections, and shutdown, as well as R5 dynamic memory management.
 
-**Phase 1 (implemented and tested):** MPX initializes a separate 50,000-byte managed heap. Users can allocate memory, free blocks, and display the free and allocated memory lists through four commands. These commands test the new heap manager **without replacing MPX's internal allocator**.
+The released system has two distinct R5 checkpoints:
 
-**Phase 2 (not yet integrated or verified in this version):** MPX will register the R5 allocation and deallocation functions for internal use. The user-level `allocate memory` and `free memory` commands will be removed; `show allocated memory` and `show free memory` will remain.
+- **`R5-Part1` — standalone heap:** a 50,000-byte heap, free and allocated Memory Control Block (MCB) lists, first-fit allocation, deallocation, and four direct memory demonstration commands. Phase 1 was tested and preserved in its own Git tag.
+- **`R5-Part2` — integrated heap (this manual's current command interface):** registers the allocation and free routines for internal MPX process memory, removes direct `allocate memory` and `free memory` commands, and retains `show allocated memory` and `show free memory`. Process, alarm, and shutdown regression tests were run in QEMU on November 10, 2026.
 
-Previously implemented features retained in the code include:
+The inherited functionality remains available: COM1 serial interaction, RTC date/time, `comhand` and `idle` system processes, R3 test processes `proc1`–`proc5`, four PCB queues, cooperative `IDLE`/`EXIT` scheduling, independent R4 alarms, and confirmed shutdown.
 
-- Serial command input and help/version commands.
-- Five demonstration processes (`proc1`–`proc5`), PCB queue displays, and process-management commands.
-- Cooperative scheduling of the system command handler (`comhand`) and idle process (`idle`).
-- Independent alarms with messages, RTC date/time commands, and confirmed shutdown.
-
-**Historical note:** The process and alarm examples in Sections 3–11 describe behavior verified during R4. They are retained as usage guidance but **have not all been rerun as R5 regression tests yet**.
+**How to read this manual:** Sections 2–11 explain the cumulative, current MPX user experience and retain earlier R4 examples where indicated. Section 12 records **historical Phase 1-only commands** so the first release can be reproduced; do not enter those commands expecting them to work in Phase 2. Section 13 contains **verified integrated Phase 2** usage and measurements. Observed memory addresses and timing may differ between QEMU sessions.
 
 ## 2. Starting and Exiting MPX
 ### 2.1 Build and Start
@@ -178,17 +181,33 @@ Enter `help` to display the supported commands; enter `help <command>` for help 
 | `set time hh:mm:ss` | Set the RTC time in 24-hour format. |
 | `get date` | Display the current RTC date. |
 | `set date mm/dd/yy` | Set the RTC date. |
-| `allocate memory <size>` | Allocate memory from the R5 heap (Phase 1). |
-| `free memory <hex-address>` | Free an allocated memory block (Phase 1). |
 | `show allocated memory` | Display allocated heap blocks. |
 | `show free memory` | Display available heap blocks. |
 | `shutdown` | Ask for confirmation, then shut down MPX. |
 
-**Important:** The R5 command handler has no separate user-facing `yield` command; it yields automatically. The `allocate memory` and `free memory` commands are available only in Phase 1.
+**Current release:** The R5 Phase 2 command handler has no separate `yield`, `allocate memory`, or `free memory` commands. The handler yields automatically, and MPX allocates/frees process memory internally. The two Show Memory commands remain available. See Section 12 only when running the **older `R5-Part1` tag**.
 
-### 4.1 R5 quick-start sequence (Phase 1)
+### 4.1 R5 Phase 2 quick-start (current build)
 
-At the `MPX>` prompt, run:
+After `make` and `./mpx.sh`, enter these commands at `MPX>`:
+
+```text
+version
+help
+show allocated memory
+show free memory
+show all
+loadr3 suspended
+show ready
+show allocated memory
+show free memory
+```
+
+The first two memory displays show allocations made automatically for `comhand` and `idle`. Loading the five suspended R3 processes adds their PCBs and stacks; subsequent memory displays show the change. Sections 5–11 cover the inherited process, queue, RTC, alarm, and shutdown commands, and Section 13 contains the verified Phase 2 allocation/free/reuse exercise.
+
+### 4.2 Historical Phase 1 quick-start (`R5-Part1` only)
+
+**Only on the tagged Phase 1 build**, the standalone heap can be tested by entering:
 
 ```text
 show free memory
@@ -198,9 +217,7 @@ show allocated memory
 show free memory
 ```
 
-Record the hexadecimal address printed by `allocate memory 100`, then enter `free memory <that-hex-address>` and inspect both lists again. The displayed address can vary between QEMU runs. If the heap has not been used, `show free memory` initially reports one 50,000-byte block and `show allocated memory` displays no entries.
-
-**Errors:** A zero or too-large allocation request prints an error; freeing an invalid address or a previously freed block reports that it is not the start of an allocated block. Neither command prints an MCB address; use the returned **usable block address**.
+Record the returned hexadecimal address and then enter `free memory <that-hex-address>` to inspect coalescing. In Phase 1, the unused heap initially appeared as one 50,000-byte free block with an empty allocated list. Invalid or oversized allocations and invalid/double frees were rejected in the tested session. **These two direct mutation commands are absent from Phase 2.**
 
 
 ## 5. Loading and Managing Test Processes
@@ -469,7 +486,7 @@ klogv: Halting CPU...
 
 Control then returned to the Mac terminal.
 
-Typing anything else cancels shutdown and returns to the MPX command loop. In Phase 1 the new R5 heap is used by the memory test commands; it is not yet registered for the internal PCB/stack allocation paths. Full R5 integration is reserved for Phase 2.
+Typing anything else cancels shutdown and returns to the MPX command loop. In the **current Phase 2 build**, the heap manager is already registered for internal PCB/stack allocation and cleanup. The separate, direct user-level memory commands belonged only to `R5-Part1`.
 
 ## 10. Troubleshooting and Known Limitations
 | Symptom | Explanation or action |
@@ -481,12 +498,12 @@ Typing anything else cancels shutdown and returns to the MPX command loop. In Ph
 | An alarm for an earlier time triggers immediately. | The implementation interprets earlier times as already due today, not tomorrow. |
 | `delete idle`, `block idle`, or similar commands fail. | The system process is intentionally protected. |
 | Shutdown is cancelled unexpectedly. | Confirm that the input is exactly `yes` or `y`, rather than duplicated text such as `yesyes`. |
-| A PCB exits, but memory reclamation is uncertain. | In Phase 1 the new allocator is standalone. Internal PCB/stack reclamation using the R5 allocator has not yet been verified; it must be tested during Phase 2. |
+| A PCB exits and you want to check memory reclamation. | In Phase 2, use `show allocated memory` and `show free memory` before and after process deletion/exit. The verified `proc1` test reclaimed and reused its PCB/stack allocations. |
 
-**Carried-forward limitations:** Scheduling is cooperative: processes must yield or exit to let another process run. Alarm scheduling is time-of-day based, not a next-day or recurring service. R5 Phase 1 does not establish that PCB and stack allocations are reclaimed by the new heap manager.
+**Carried-forward limitations:** Scheduling is cooperative: processes must yield or exit to let another process run. Alarm scheduling is time-of-day based, not a next-day or recurring service. Phase 2 demonstrations establish PCB/stack reclamation for the observed cases, but not exhaustive long-duration memory correctness.
 
 ## 11. Verification Examples
-The following scenarios were exercised on the **R4 build** during earlier integration testing. They are retained as reference cases for R5 regression testing; passing them on the R5 integrated allocator has not yet been demonstrated.
+The examples below were originally exercised on the **R4 build** and are retained as a cumulative reference. Core versions of the same operations—queue display, suspended loading/resumption, independent alarms, `idle` protection, and shutdown—were **also observed to work in the R5 Phase 2 integrated build** (Section 13). Exact demonstration messages, process counts, and timing differ by run.
 
 ### 11.1 Dispatcher and queues
 ```text
@@ -537,11 +554,11 @@ Observed behavior: entering `yes` at the confirmation prompt printed the shutdow
 
 ---
 
-## 12. R5 Memory Management — Phase 1
+## 12. R5 Memory Management — Phase 1 (Historical `R5-Part1` Release)
 
 ### 12.1 Purpose and Initial State
 
-R5 Phase 1 provides a **50,000-byte managed heap** for direct user-command testing. After starting MPX, use these commands to inspect the heap:
+R5 Phase 1 provided a **50,000-byte managed heap** for direct user-command testing **before system allocator registration**. The following transcript applies to **`R5-Part1` only**, not to the current integrated release:
 
 ```text
 MPX> show free memory
@@ -639,18 +656,118 @@ After the entire heap was freed and merged, `allocate memory 50000` succeeded an
 | Deallocation and adjacent-block merging | Passed |
 | Invalid allocation and free requests | Passed |
 | Recovery and reuse of full 50,000-byte heap | Passed |
-| Use of heap for MPX internal PCB/stack allocations | **Not part of Phase 1; pending Phase 2** |
-| Full R1–R4 regression testing with integrated allocator | **Not yet verified** |
+| Use of heap for MPX internal PCB/stack allocations | **Not part of the historical Phase 1 checkpoint; demonstrated in Phase 2** |
+| R1–R4 integration regression tests | **Not part of the historical Phase 1 checkpoint; selected cases were verified in Phase 2** |
 
-## 13. Phase 2 Command Changes — Pending
+## 13. R5 Phase 2 — Integrated Memory Management
 
-After the Phase 1 version is tagged, the team will register the new heap manager for MPX internal memory operations. In the Phase 2 release:
+### 13.1 What changed between the releases
 
-- `allocate memory <size>` and `free memory <hex-address>` must be removed from the user command handler.
-- `show allocated memory` and `show free memory` must remain available for assessment.
-- MPX must still boot and all existing R1–R4 commands should work as before.
+Phase 2 retains all supported R1–R4 commands and introduces transparent internal heap use. `kernel/kmain.c` initializes the heap and immediately registers `allocate_memory()` and `free_memory()` using `sys_set_heap_functions()` **before** creating `comhand` and `idle`.
 
-**Status at the time of this manual:** Phase 2 has not yet been completed or regression-tested. Update this section after the final integrated release is verified.
+| Memory command | `R5-Part1` | Integrated `R5-Part2` |
+|---|---|---|
+| `allocate memory <size>` | Available for standalone test | **Removed**; reports unrecognized command |
+| `free memory <hex-address>` | Available for standalone test | **Removed**; reports unrecognized command |
+| `show allocated memory` | Available | **Available**; inspect system allocations |
+| `show free memory` | Available | **Available**; inspect free blocks |
+
+For normal Phase 2 use, interact with memory indirectly by creating, deleting, and completing processes rather than typing direct allocation/free commands.
+
+### 13.2 Read heap lists at boot
+
+On a fresh verified QEMU boot, the two system processes caused four allocated blocks, displayed as their usable addresses and payload sizes:
+
+```text
+MPX> show allocated memory
+Start address: 0x0D000010
+Size: 48
+Start address: 0x0D000050
+Size: 1024
+Start address: 0x0D000460
+Size: 48
+Start address: 0x0D0004A0
+Size: 1024
+
+MPX> show free memory
+Start address: 0x0D0008B0
+Size: 47792
+```
+
+Each process has an observed 48-byte PCB block and a 1,024-byte stack block. `Size` denotes *usable payload bytes*, not a total including MCB headers. These addresses are **examples from the observed November 10 run**, not fixed addresses to type into commands.
+
+### 13.3 Load, delete, and reuse process memory
+
+This Phase 2 test was performed successfully:
+
+```text
+loadr3 suspended
+show allocated memory
+show free memory
+delete proc1
+show allocated memory
+show free memory
+load proc1
+show allocated memory
+show free memory
+resume all
+show all
+```
+
+**Observed outcomes:**
+
+1. `loadr3 suspended` created five user PCBs and stacks; remaining free memory was **42,272 bytes**.
+2. `delete proc1` released its PCB and stack. The free list contained a **1,088-byte** block beginning at `0x0D0008B0` plus the remaining free region. This is 48 + 1,024 payload bytes and 16 bytes of reclaimed internal header space.
+3. `load proc1` reused the original PCB and stack payload addresses `0x0D0008B0` and `0x0D0008F0`.
+4. `resume all` resumed the other **four** suspended processes; the dispatcher ran the processes as commands and yields continued.
+5. After the demonstration processes and alarm processes exited, `show free memory` returned to **one block of 47,792 bytes** at `0x0D0008B0`, matching the initial post-boot state.
+
+Because this is a cooperative system, a Ready process may run or finish between two prompts. Observe the list changes alongside process messages rather than expecting every snapshot to show the same processes.
+
+### 13.4 Test R4 process scheduling and alarms
+
+The inherited R4 commands still operate with the integrated R5 allocator:
+
+```text
+get time
+get date
+alarm 00:00:00 R5 first alarm test
+alarm 00:00:00 R5 second alarm test
+show all
+show allocated memory
+show free memory
+block idle
+suspend idle
+delete idle
+set priority idle 1
+```
+
+In the verified session, `alarm000` and `alarm001` were both created, scheduled separately, and delivered their complete messages at **19:53:40**. The four attempts to change `idle` were rejected as protected system-process operations. Both alarms disappeared from the queues after exiting, and the heap returned to its post-boot free state after the remaining test processes ended.
+
+When using `00:00:00` as a test alarm target, confirm the RTC is later than midnight: an earlier target time is treated as already due on the current day, not tomorrow.
+
+### 13.5 Phase 2 verification results
+
+| Test | November 10, 2026 observation |
+|---|---|
+| Kernel compiled and linked | Passed |
+| Boot/version/Help menu | `MPX R5 1.0`; Phase 2 memory command list correct |
+| Direct Allocate/Free user commands | Both rejected as unrecognized |
+| Show Allocated/Free commands | Both returned heap lists |
+| Internal system process allocation | Two PCBs and two stacks visible after boot |
+| Five suspended R3 processes | Successfully loaded |
+| PCB deletion and adjacent free-block merging | `proc1` deletion produced 1,088-byte free block |
+| First-fit reuse | Reloaded `proc1` reused its earlier addresses |
+| Scheduling/resume | Four remaining processes resumed and dispatched |
+| RTC reads | `get time` and `get date` returned values |
+| Independent alarms | Two alarms created, fired, and exited |
+| Protected `idle` process | Block, suspend, delete, and priority change rejected |
+| Process/alarm memory reclamation | Free heap returned to 47,792-byte post-boot state |
+| Shutdown | Confirmed `yes`; kernel logged shutdown/halt and returned to Mac shell |
+
+### 13.6 Limits of the verification
+
+This transcript supports **functional correctness for the cases tested**, including real PCB and stack allocation/free/reuse with ordinary R1–R4 use. It does not prove correctness for every allocation ordering, arbitrary memory exhaustion, corrupted pointers, or long-running stress. For the internal allocator design and implementation, consult the companion **R5 Programmer's Manual**.
 
 ---
 
