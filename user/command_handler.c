@@ -11,7 +11,7 @@
 
 extern struct pcb *current_process;
 
-#define VERSION "R4 1.0"
+#define VERSION "R5 1.0"
 #define LINE_MAX 100
 
 
@@ -748,7 +748,7 @@ static void cmd_allocate_memory(const char *args)
 
 	if (!parse_memory_size(args, &size)){
 		print("Error: invalid memory size. \r\n");
-		print("Usage: allocare memory <size>\r\n");
+		print("Usage: allocate memory <size>\r\n");
 		return;
 	}
 
