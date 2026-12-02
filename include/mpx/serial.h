@@ -34,4 +34,82 @@ int serial_out(device dev, const char *buffer, size_t len);
 */   		   
 
 int serial_poll(device dev, char *buffer, size_t len);
+
+/* ===================== R6: interrupt driven serial driver ===================== */
+
+/** Size of the read-ahead ring buffer in each DCB */
+#define SERIAL_RING_SIZE 64
+
+/** What a serial port is doing right now */
+enum serial_status {
+	SERIAL_IDLE,
+	SERIAL_READING,
+	SERIAL_WRITING,
+};
+
+/**
+ Device Control Block, one per serial port. The fields the interrupt handler
+ changes are volatile.
+ The counts are how many characters have been transferred so far, so when a
+ transfer finishes the count is the number to return to the process.
+*/
+struct dcb {
+	int open;			/* 1 if the port is open */
+	volatile int event;		/* 0 while busy, 1 when the operation is done */
+	volatile int status;		/* enum serial_status */
+
+	char *in_buf;			/* requestor's input buffer */
+	size_t in_size;			/* max characters to read */
+	volatile size_t in_count;	/* characters read so far */
+
+	char *out_buf;			/* requestor's output buffer */
+	size_t out_size;		/* characters to write */
+	volatile size_t out_count;	/* characters written so far */
+
+	volatile char ring[SERIAL_RING_SIZE];	/* read-ahead ring buffer */
+	volatile int ring_in;		/* where the next character goes */
+	volatile int ring_out;		/* where the oldest character is */
+	volatile int ring_count;	/* characters in the ring right now */
+};
+
+/** The DCBs, indexed COM1 = 0, COM2 = 1, COM3 = 2, COM4 = 3 */
+extern struct dcb serial_dcb[4];
+
+/**
+ Opens a serial port for interrupt driven I/O
+ @param dev The serial port to open (COM1, COM2, COM3, or COM4)
+ @param speed The baud rate (19200 is recommended)
+ @return 0 on success, -102 for a bad baud rate, -103 if already open,
+ -1 if dev is not a serial port
+*/
+int serial_open(device dev, int speed);
+
+/**
+ Closes a serial port
+ @param dev The serial port to close
+ @return 0 on success, -201 if the port is not open
+*/
+int serial_close(device dev);
+
+/**
+ Starts a read from a serial port. Characters waiting in the ring buffer are
+ used first. If that is not enough the interrupt handler finishes the read.
+ @param dev The serial port to read from
+ @param buf The buffer to put the characters in
+ @param len The maximum number of characters to read
+ @return 0 on success, -301 port not open, -302 bad buffer, -303 bad count,
+ -304 device busy
+*/
+int serial_read(device dev, char *buf, size_t len);
+
+/**
+ Starts a write to a serial port. The first character is sent here and the
+ interrupt handler sends the rest.
+ @param dev The serial port to write to
+ @param buf The characters to write
+ @param len The number of characters to write
+ @return 0 on success, -401 port not open, -402 bad buffer, -403 bad count,
+ -404 device busy
+*/
+int serial_write(device dev, char *buf, size_t len);
 #endif

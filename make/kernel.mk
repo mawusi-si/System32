@@ -1,6 +1,7 @@
 .POSIX:
 
-kernel/serial.o: kernel/serial.c include/mpx/io.h include/mpx/serial.h \
+kernel/serial.o: kernel/serial.c include/mpx/interrupts.h include/mpx/io.h \
+  include/mpx/serial.h \
   include/mpx/device.h include/sys_req.h
 
 kernel/heap.o: kernel/heap.c include/mpx/heap.h include/mpx/vm.h
