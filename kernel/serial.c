@@ -165,8 +165,6 @@ int serial_poll(device dev, char *buffer, size_t len)
 
 struct dcb serial_dcb[4];
 
-/* Jake's assembly ISR. Weak so the kernel still links until it exists. */
-extern void serial_isr(void *) __attribute__((weak));
 
 /* COM1 and COM3 are IRQ 4, COM2 and COM4 are IRQ 3. */
 static int serial_irq(int dno)
@@ -300,4 +298,198 @@ int serial_write(device dev, char *buf, size_t len)
 	outb(dev + THR, buf[0]);
 	outb(dev + IER, inb(dev + IER) | 0x02);	/* turn on write interrupts */
 	return 0;
+}
+
+/* Return the serial device associated with a DCB */
+static device dcb_device(struct dcb *dcb)
+{
+	if (dcb == &serial_dcb[0]){
+		return COM1;
+	}
+	if (dcb == &serial_dcb[1]){
+		return COM2;
+	}
+
+	if (dcb == &serial_dcb[2]){
+		return COM3;
+	}
+
+	if (dcb == &serial_dcb[3]){
+		return COM4;
+	}
+
+	return (device)0;
+}
+
+/* Handle an incoming serial character */
+
+void serial_input_interrupt(struct dcb *dcb)
+{
+	if (dcb == NULL || !dcb->open){
+		return;
+	}
+
+	device dev = dcb_device(dcb);
+
+	if (dev == (device)0){
+		return;
+	}
+
+	/* Read the incoming charcter*/
+
+	char c = (char)inb(dev + RBR);
+
+	/*Check whether a read operation is active*/
+
+	if (dcb->status == SERIAL_READING &&
+		dcb->in_buf != NULL &&
+		dcb->in_count < dcb->in_size){
+			
+		/* Store character in request buffer */
+		dcb->in_buf[dcb->in_count] = c;
+		dcb->in_count++;
+
+		/* Complete the read on newline or full buffer */
+		if (dcb->in_count >= dcb->in_size ||
+			c == '\r' || c == '\n'){
+				dcb->status = SERIAL_IDLE;
+				dcb->event = 1;
+			}
+
+		} else {
+			/* No active read: save character in ring buffer */
+
+			if (dcb->ring_count < SERIAL_RING_SIZE){
+				
+				dcb->ring[dcb->ring_in] = c;
+
+				dcb->ring_in =
+					(dcb->ring_in + 1) % SERIAL_RING_SIZE;
+				
+				dcb->ring_count++;
+			}
+		}
+}
+
+/* Handle a serial transmit interrupt. */
+
+void serial_output_interrupt(struct dcb *dcb)
+{
+	if (dcb == NULL || !dcb->open){
+		return;
+	}
+
+	device dev = dcb_device(dcb);
+
+	if (dev == (device)0){
+		return;
+	}
+
+	/* Check whether a write operation is active */
+
+	if (dcb->status == SERIAL_WRITING &&
+		dcb->out_buf != NULL){
+
+			/* Send the next character if one remains */
+
+			if (dcb->out_count < dcb->out_size){
+
+				outb(dev + THR,
+					 dcb->out_buf[dcb->out_count]);
+				dcb->out_count++;
+			}
+
+			/* Check whether the operation is complete */
+
+			if (dcb->out_count >= dcb->out_size){
+				
+				/* Disable transmit interrupts only */
+				unsigned char ier = inb(dev + IER);
+
+				outb(dev + IER, ier & ~0x02);
+
+				/* Signal completion */
+				dcb->status = SERIAL_IDLE;
+				dcb->event = 1;
+			}
+
+		} else {
+
+			/* Prevent unnecessary transmit interrupts */
+			unsigned char ier = inb(dev + IER);
+
+			outb(dev + IER, ier & ~0x02);
+		}
+}
+
+/* Main serial hardware interrupt handler */
+
+void serial_interrupt(void)
+{
+	cli();
+
+	/* Check each serial device*/
+
+	for (int i = 0; i < 4; i++) {
+		struct dcb *dcb = &serial_dcb[i];
+
+		if (!dcb->open) {
+			continue;
+		}
+
+		device dev = dcb_device(dcb);
+
+		/* Process pending interrupts for this device */
+		while(1){
+			unsigned char iir = inb(dev + IIR);
+
+			/* Bit 0 set means no interrupt is pending */
+			if (iir & 0x01){
+				break;
+			}
+
+			/* Determine interrupt type */
+			switch (iir & 0x0E){
+
+				case 0x04:
+					/* Received data available */
+					serial_input_interrupt(dcb);
+					break;
+				case 0x0C:
+					/* Character receive timeout */
+					serial_input_interrupt(dcb);
+					break;
+				case 0x02:
+					/* Transmitter holding register empty */
+					serial_output_interrupt(dcb);
+					break;
+				case 0x06:
+					/* receiver line status */
+					(void)inb(dev + LSR);
+					break;
+				case 0x00:
+					/* Modem status */
+					(void)inb(dev + MSR);
+					break;
+				default:
+					break;
+			}
+
+			/* Avoid looping on an unknown interrupt type */
+			unsigned char type = iir & 0x0E;
+
+			if (type != 0x04 &&
+				type != 0x0C &&
+				type != 0x02 &&
+				type != 0x06 &&
+				type != 0x00){
+				break;
+				}
+		}
+	}
+
+	/* send end of interrupt to the PIC */
+	outb(0x20, 0x20);
+
+	/* Interrupt state is restored by iret */
 }

@@ -29,6 +29,7 @@ kernel/kmain.o: kernel/kmain.c include/mpx/gdt.h include/mpx/interrupts.h \
 KERNEL_OBJECTS=\
 	kernel/core-asm.o\
 	kernel/sys_call_isr.o\
+  kernel/serial_isr.o\
 	kernel/serial.o\
 	kernel/heap.o\
 	kernel/rtc.o\
