@@ -53,7 +53,12 @@ static int create_system_process(
 	return 0;
 }
 
-
+static void r6_idle(void)
+{
+	for (;;){
+		sys_req(IDLE);
+	}
+}
 
 void kmain(void)
 {
@@ -128,12 +133,17 @@ void kmain(void)
 		return;
 	}
 
-	if (create_system_process("idle", sys_idle_process, 9) != 0){
+	if (create_system_process("idle", r6_idle, 9) != 0){
 		klogv(COM1, "Failed to create idle process");
 		return;
 	}
 
 	klogv(COM1, "Starting Dispatcher...");
+
+	if( serial_open(COM1,19200) != 0) {
+		klogv(COM1, "Failed to open COM1.");
+		return;
+	}
 
 	__asm__ volatile ("int $0x60" :: "a"(IDLE) : "memory");
 	// R5: sys_set_heap_functions(...);

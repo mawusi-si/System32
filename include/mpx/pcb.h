@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <sys_req.h>
 
 /*Saved registers for a process (R3)
 *The order here has to match sys_call_isr.s. The ISR pushes things in the
@@ -49,6 +50,14 @@ struct context{
 #define PCB_NAME_LENGTH 9
 #define PCB_STACK_SIZE 1024
 
+struct iocb {
+    device dev; 
+    op_code op; 
+    char *buffer; 
+    size_t length; 
+    struct pcb *next;
+};
+
 struct pcb{
     char name[PCB_NAME_LENGTH];
 
@@ -65,6 +74,7 @@ struct pcb{
     struct pcb *next;
 
     int queued;
+    struct iocb io; 
 };
 
 /*PCB operations*/

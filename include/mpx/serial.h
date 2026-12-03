@@ -39,6 +39,7 @@ int serial_poll(device dev, char *buffer, size_t len);
 
 /** Size of the read-ahead ring buffer in each DCB */
 #define SERIAL_RING_SIZE 64
+struct pcb;
 
 /** What a serial port is doing right now */
 enum serial_status {
@@ -70,10 +71,14 @@ struct dcb {
 	volatile int ring_in;		/* where the next character goes */
 	volatile int ring_out;		/* where the oldest character is */
 	volatile int ring_count;	/* characters in the ring right now */
+
+	struct pcb *io_head; /*process whose request is in first in port queue*/
+	struct pcb *io_tail; /* processes whose request is last in this port queue*/
 };
 
 /** The DCBs, indexed COM1 = 0, COM2 = 1, COM3 = 2, COM4 = 3 */
 extern struct dcb serial_dcb[4];
+int serial_devno(device dev);
 
 /**
  Opens a serial port for interrupt driven I/O

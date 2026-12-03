@@ -10,7 +10,7 @@ enum uart_registers {
 
 static int initialized[4] = { 0 };
 
-static int serial_devno(device dev)
+int serial_devno(device dev)
 {
 	switch (dev) {
 	case COM1: return 0;
@@ -196,6 +196,8 @@ int serial_open(device dev, int speed)
 	dcb->ring_in = 0;
 	dcb->ring_out = 0;
 	dcb->ring_count = 0;
+	dcb->io_head = NULL;
+	dcb->io_tail = NULL;
 
 	int irq = serial_irq(dno);
 	idt_install(0x20 + irq, serial_isr);

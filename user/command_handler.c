@@ -1,4 +1,5 @@
 #include <mpx/device.h>
+#include <mpx/serial.h>
 #include <mpx/rtc.h>
 #include <mpx/pcb.h>
 #include <mpx/heap.h>
@@ -915,14 +916,24 @@ static int cmd_shutdown(void)
 	sys_req(IDLE);
 
 	print("Shut down MPX? Type \"yes\" to confirm: ");
-	if (sys_req(READ, COM1, answer, sizeof(answer)) < 0) {
+	int count = sys_req(READ, COM1, answer, sizeof(answer) -1);
+	if (count < 0) {
 		return 0;
 	}
+	if (count > 0 && (answer[count -1] == '\r' || answer[count - 1] == '\n')) {
+		--count;
+	}
+	answer[count] = '\0';
+
 	if (strcmp(answer, "yes") !=0 &&
 		strcmp(answer, "y") !=0){
 			print("Shutdown cancelled.\r\n");
 			return 0;
 		}
+
+	print("Exiting command handler...\r\n");
+	serial_close(COM1);
+
 	if (clear_queue(pcb_ready_head) != 0){
 		return 0;
 	}
@@ -935,7 +946,6 @@ static int cmd_shutdown(void)
 	if (clear_queue(pcb_suspended_blocked_head) != 0){
 		return 0;
 	}
-	print("Exiting command handler...\r\n");
 
 	return 1;
 
@@ -955,9 +965,14 @@ void command_handler(void)
 		sys_req(IDLE);
 
 		print("\r\nMPX> ");
-		if (sys_req(READ, COM1, line, sizeof(line)) < 0) {
+		int count = sys_req(READ, COM1, line, sizeof(line) - 1);
+		if (count <0) {
 			continue;
 		}
+		if (count > 0 && (line[count -1] == '\r' || line[count - 1] == '\n')) {
+			--count;
+		}
+		line[count] = '\0';
 
 		if ((args = match(line, "help")) != 0) {
 			cmd_help(args);
