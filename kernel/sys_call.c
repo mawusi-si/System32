@@ -49,39 +49,53 @@ struct context *sys_call(struct context *ctx)
 
     for (size_t i = 0; i < sizeof(serial_dcb) / sizeof(serial_dcb[0]); ++i) {
         struct dcb *port = &serial_dcb[i];
-        struct pcb *owner = port->io_head;
 
-        if (owner == NULL || port->status != SERIAL_IDLE) {
-            continue;
-        }
+        for (int direction = 0; direction < 2; direction++) {
+            int flag = direction == 0 ? SERIAL_READING : SERIAL_WRITING;
 
-        struct iocb *io = &owner->io;
-        int result;
+            while (port->io_head[direction] != NULL &&
+                   !(port->status & flag)) {
 
-        if (port->event) {
-            /* save the byte count before starting another request*/
-            result = (int)((io->op == READ) ? port->in_count : port->out_count);
-            port->event = 0;
-        } else {
-            /*the port is idle and the first request is waiting to start*/
-            result = (io->op == READ) ? serial_read(io->dev, io->buffer, io->length) : serial_write(io->dev, io->buffer, io->length);
-            if (result == 0) {
-                continue;
+                struct pcb *owner = port->io_head[direction];
+                struct iocb *io = &owner->io;
+                int count;
+
+                if (port->event & flag) {
+                    count = (int)((io->op == READ)
+                        ? port->in_count : port->out_count);
+                    port->event &= ~flag;
+                } else {
+                    count = (io->op == READ)
+                        ? serial_read(io->dev, io->buffer, io->length)
+                        : serial_write(io->dev, io->buffer, io->length);
+
+                    if (count == 0) {
+                        if (port->event & flag) {
+                            continue;
+                        }
+                        break;
+                    }
+                }
+
+                port->io_head[direction] = io->next;
+
+                if (port->io_head[direction] == NULL) {
+                    port->io_tail[direction] = NULL;
+                }
+
+                io->next = NULL;
+                io->buffer = NULL;
+
+                struct context *saved =
+                    (struct context *)owner->stack_pointer;
+
+                saved->eax = (uint32_t)count;
+
+                pcb_remove(owner);
+                owner->state = READY;
+                pcb_insert(owner);
             }
         }
-        port->io_head = io->next;
-        if (port->io_head == NULL) {
-            port->io_tail = NULL;
-        }
-        io->next = NULL;
-        io->buffer = NULL;
-
-        struct context *saved = (struct context*)owner->stack_pointer;
-        saved->eax = (uint32_t)result;
-
-        pcb_remove(owner);
-        owner->state = READY;
-        pcb_insert(owner);
     }
 
     if (op == IDLE){
@@ -140,6 +154,7 @@ struct context *sys_call(struct context *ctx)
 
         struct dcb *port = &serial_dcb[index];
         struct pcb *caller = current_process;
+        int direction = op == READ ? 0 : 1;
 
         /*save request so kernel can use it afer switching processes*/
         caller->io.dev = dev;
@@ -149,7 +164,7 @@ struct context *sys_call(struct context *ctx)
         caller->io.next = NULL;
 
         /*add caller to the end of ports I/O queue*/
-        if (port->io_tail == NULL) {
+        if (port->io_tail[direction] == NULL) {
             int start_result = (op == READ) 
                 ? serial_read(dev,buffer, length)
                 : serial_write(dev,buffer, length);
@@ -159,11 +174,11 @@ struct context *sys_call(struct context *ctx)
             ctx->eax = (uint32_t)start_result;
             return ctx;
         }
-        port->io_head = caller;
+        port->io_head[direction] = caller;
     } else {
-        port->io_tail->io.next = caller;
+        port->io_tail[direction]->io.next = caller;
     }
-    port->io_tail = caller;
+    port->io_tail[direction] = caller;
     
 
         /*save caller registers and swap to next ready process*/

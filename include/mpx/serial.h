@@ -38,14 +38,14 @@ int serial_poll(device dev, char *buffer, size_t len);
 /* ===================== R6: interrupt driven serial driver ===================== */
 
 /** Size of the read-ahead ring buffer in each DCB */
-#define SERIAL_RING_SIZE 64
+#define SERIAL_RING_SIZE 256
 struct pcb;
 
 /** What a serial port is doing right now */
 enum serial_status {
-	SERIAL_IDLE,
-	SERIAL_READING,
-	SERIAL_WRITING,
+	SERIAL_IDLE = 0,
+	SERIAL_READING = 1,
+	SERIAL_WRITING = 2,
 };
 
 /**
@@ -55,9 +55,16 @@ enum serial_status {
  transfer finishes the count is the number to return to the process.
 */
 struct dcb {
+        size_t cursor;
+        int escape_state;
+        char echo[1024];
+        unsigned int echo_in;
+        unsigned int echo_out;
+        unsigned int echo_count;
+
 	int open;			/* 1 if the port is open */
-	volatile int event;		/* 0 while busy, 1 when the operation is done */
-	volatile int status;		/* enum serial_status */
+	volatile int event;		/* completion flags for READ and WRITE */
+	volatile int status;		/* active READ and WRITE flags */
 
 	char *in_buf;			/* requestor's input buffer */
 	size_t in_size;			/* max characters to read */
@@ -72,8 +79,8 @@ struct dcb {
 	volatile int ring_out;		/* where the oldest character is */
 	volatile int ring_count;	/* characters in the ring right now */
 
-	struct pcb *io_head; /*process whose request is in first in port queue*/
-	struct pcb *io_tail; /* processes whose request is last in this port queue*/
+	struct pcb *io_head[2]; /*process whose request is in first in port queue*/
+	struct pcb *io_tail[2]; /* processes whose request is last in this port queue*/
 };
 
 /** The DCBs, indexed COM1 = 0, COM2 = 1, COM3 = 2, COM4 = 3 */

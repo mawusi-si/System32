@@ -12,7 +12,7 @@
 
 extern struct pcb *current_process;
 
-#define VERSION "R5 1.0"
+#define VERSION "R6 1.0"
 #define LINE_MAX 100
 
 
@@ -377,6 +377,12 @@ static void cmd_delete(const char *args)
 		print("Error: system processes cannot be deleted.\r\n");
 		return;
 	}
+
+	if (p->state == BLOCKED) {
+        print("Error: blocked processes cannot be deleted.\r\n");
+        return;
+}
+
 	if (pcb_remove(p) != 0) {
 		print("Error: could not remove PCB from its queue.\r\n");
 		return;
@@ -389,60 +395,11 @@ static void cmd_delete(const char *args)
 }
 
 
-static void cmd_block(const char *args)
-{
-	struct pcb *p;
-
-	p = find_from_args(args, "Usage: block <name>\r\n");
-
-	if (p == NULL){
-		return;
-	}
-	if (p->class == SYSTEM_PROCESS){
-        print("Error: system process cannot be blocked.\r\n");
-        return;
-}
-
-if (p->state == BLOCKED){
-        print("Error: process is already blocked.\r\n");
-        return;
-}
-
-if (pcb_remove(p) != 0) {
-        print("Error: could not remove PCB from its queue.\r\n");
-        return;
-}
-	p->state = BLOCKED;
-
-	pcb_insert(p);
-
-	print("PCB blocked successfully.\r\n");
-}
 
 
-static void cmd_unblock(const char *args)
-{
-	struct pcb *p;
 
-	p = find_from_args(args, "Usage: unblock <name>\r\n");
 
-	if (p == NULL){
-		return;
-	}
-	if (p->state != BLOCKED){
-		print("Error: process is not blocked.\r\n");
-		return;
-	}
-	if (pcb_remove(p) != 0){
-		print("Error: could not remove PCB from its queue.\r\n");
-		return;
-	}
-	p->state = READY;
 
-	pcb_insert(p);
-
-	print("PCB unblocked successfully.\r\n");
-}
 
 
 static void cmd_suspend(const char *args)
@@ -724,11 +681,15 @@ static void cmd_loadr3(int suspended)
 			loaded++;
 		}
 	}
-	print_int(loaded);
-	if (suspended){
-		print(" R3 process(es) loaded as suspended.\r\n");
+	char message[] = "0 R3 process(es) loaded.\r\n";
+	char suspended_message[] = "0 R3 process(es) loaded as suspended.\r\n";
+
+	if (suspended) {
+			suspended_message[0] = (char)('0' + loaded);
+			print(suspended_message);
 	} else {
-		print(" R3 process(es) loaded.\r\n");
+			message[0] = (char)('0' + loaded);
+			print(message);
 	}
 }
 
@@ -780,8 +741,27 @@ static void cmd_resume_all(void)
 		pcb_insert(p);
 		count++;
 	}
-	print_int(count);
-	print(" PCB(s) resumed.\r\n");
+	char message[48];
+        char digits[12];
+        int n = 0;
+        int pos = 0;
+        const char *suffix = " PCB(s) resumed.\r\n";
+
+        do {
+                digits[n++] = (char)('0' + count % 10);
+                count /= 10;
+        } while (count > 0);
+
+        while (n > 0) {
+                message[pos++] = digits[--n];
+        }
+
+        while (*suffix) {
+                message[pos++] = *suffix++;
+        }
+
+        message[pos] = '\0';
+        print(message);
 }
 
 static void cmd_help(const char *args)
@@ -807,12 +787,6 @@ static void cmd_help(const char *args)
         } else if (match(args, "delete")) {
             print("delete - Delete a user PCB.\r\n"
                   "Usage: delete <name>\r\n");
-    } else if (match(args, "block")) {
-            print("block - Move a user PCB to the blocked state.\r\n"
-                  "Usage: block <name>\r\n");
-    } else if (match(args, "unblock")) {
-            print("unblock - Move a blocked PCB to the ready state.\r\n"
-                  "Usage: unblock <name>\r\n");
     } else if (match(args, "suspend")) {
             print("suspend - Suspend a user PCB.\r\n"
                   "Usage: suspend <name>\r\n");
@@ -843,7 +817,7 @@ static void cmd_help(const char *args)
                   "Usage: show free memory\r\n");
 	} else if (match(args, "get time")) {
 		print("get time - Read the current time from the real time clock.\r\n"
-		 	"Usage: get time\r\n");
+        "Usage: get time\r\n");
 	} else if (match(args, "set time")) {
 		print("set time - Write a new time to the real time clock.\r\n"
 		      "Usage: set time hh:mm:ss   (24 hour clock)\r\n"
@@ -873,8 +847,6 @@ static void cmd_help(const char *args)
 		      "  loadr3 [suspended]            Load proc1-proc5\r\n"
 		      "  load <name>                   Load one test process\r\n"
 		      "  delete <name>                 Delete a PCB\r\n"
-		      "  block <name>                  Block a PCB\r\n"
-		      "  unblock <name>                Unblock a PCB\r\n"
 		      "  suspend <name>                Suspend a PCB\r\n"
 		      "  resume <name>                 Resume a PCB\r\n"
 		      "  resume all                    Resume all suspended PCBs\r\n"
@@ -933,7 +905,6 @@ static int cmd_shutdown(void)
 
 	print("Exiting command handler...\r\n");
 	serial_close(COM1);
-
 	if (clear_queue(pcb_ready_head) != 0){
 		return 0;
 	}
@@ -988,10 +959,6 @@ void command_handler(void)
 			cmd_load(args);
 		} else if ((args = match (line, "delete")) != 0){
 			cmd_delete(args);
-		} else if ((args = match(line, "block")) != 0){
-			cmd_block(args);
-		} else if ((args = match(line, "unblock")) != 0){
-			cmd_unblock(args);
 		} else if ((args = match(line, "suspend")) != 0){
 			cmd_suspend(args);
 		} else if (match(line, "resume all") != 0){
