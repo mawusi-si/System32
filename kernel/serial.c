@@ -196,8 +196,11 @@ int serial_open(device dev, int speed)
 	dcb->ring_in = 0;
 	dcb->ring_out = 0;
 	dcb->ring_count = 0;
-	dcb->io_head = NULL;
-	dcb->io_tail = NULL;
+        dcb->echo_in = 0;
+        dcb->echo_out = 0;
+        dcb->echo_count = 0;
+	dcb->io_head[0] = dcb->io_head[1] = NULL;
+	dcb->io_tail[0] = dcb->io_tail[1] = NULL;
 
 	int irq = serial_irq(dno);
 	idt_install(0x20 + irq, serial_isr);
@@ -224,6 +227,14 @@ int serial_close(device dev)
 	if (dno == -1 || !serial_dcb[dno].open) { return -201; }
 
 	serial_dcb[dno].open = 0;
+        serial_dcb[dno].status = SERIAL_IDLE;
+        serial_dcb[dno].event = 0;
+        serial_dcb[dno].io_head[0] = NULL;
+        serial_dcb[dno].io_head[1] = NULL;
+        serial_dcb[dno].io_tail[0] = NULL;
+        serial_dcb[dno].io_tail[1] = NULL;
+        serial_dcb[dno].in_buf = NULL;
+        serial_dcb[dno].out_buf = NULL;
 
 	cli();
 	int mask = inb(0x21);
@@ -236,6 +247,135 @@ int serial_close(device dev)
 	return 0;
 }
 
+
+static void queue_echo(device dev, struct dcb *dcb, char c)
+{
+        if (dcb->echo_count < sizeof(dcb->echo)) {
+                dcb->echo[dcb->echo_in] = c;
+                dcb->echo_in =
+                        (dcb->echo_in + 1) % sizeof(dcb->echo);
+                dcb->echo_count++;
+        }
+
+        outb(dev + IER, inb(dev + IER) | 0x02);
+}
+
+
+static void accept_character(device dev, struct dcb *dcb, char c)
+{
+        char *buf = dcb->in_buf;
+        int deleting = 0;
+
+        /* Handle escape sequences from arrow and Delete keys. */
+        if (dcb->escape_state == 1) {
+                dcb->escape_state = (c == '[') ? 2 : 0;
+                return;
+        }
+
+        if (dcb->escape_state == 2) {
+                dcb->escape_state = 0;
+
+                if (c == 'D' && dcb->cursor > 0) {
+                        dcb->cursor--;
+                        queue_echo(dev, dcb, '\b');
+                } else if (c == 'C' &&
+                           dcb->cursor < dcb->in_count) {
+                        queue_echo(dev, dcb, buf[dcb->cursor]);
+                        dcb->cursor++;
+                } else if (c == '3') {
+                        dcb->escape_state = 3;
+                }
+                return;
+        }
+
+        if (dcb->escape_state == 3) {
+                dcb->escape_state = 0;
+
+                if (c == '~' && dcb->cursor < dcb->in_count) {
+                        deleting = 1;
+                } else {
+                        return;
+                }
+        } else if (c == 0x1b) {
+                dcb->escape_state = 1;
+                return;
+        } else if (c == 0x08 || c == 0x7f) {
+                if (dcb->cursor == 0) {
+                        return;
+                }
+
+                dcb->cursor--;
+                queue_echo(dev, dcb, '\b');
+                deleting = 1;
+        }
+
+        /* Remove a character and redraw the remainder. */
+        if (deleting) {
+                for (size_t i = dcb->cursor;
+                     i + 1 < dcb->in_count; i++) {
+                        buf[i] = buf[i + 1];
+                }
+
+                dcb->in_count--;
+
+                for (size_t i = dcb->cursor;
+                     i < dcb->in_count; i++) {
+                        queue_echo(dev, dcb, buf[i]);
+                }
+
+                queue_echo(dev, dcb, ' ');
+
+                for (size_t i = dcb->cursor;
+                     i <= dcb->in_count; i++) {
+                        queue_echo(dev, dcb, '\b');
+                }
+
+                return;
+        }
+
+        /* Complete the read when Enter is pressed. */
+        if (c == '\r' || c == '\n') {
+                buf[dcb->in_count++] = c;
+
+                queue_echo(dev, dcb, '\r');
+                queue_echo(dev, dcb, '\n');
+
+                dcb->status &= ~SERIAL_READING;
+                dcb->event |= SERIAL_READING;
+                return;
+        }
+
+        /* Ignore unsupported control characters. */
+        if ((unsigned char)c < 0x20 ||
+            (unsigned char)c >= 0x7f) {
+                return;
+        }
+
+        /* Insert a printable character at the cursor. */
+        for (size_t i = dcb->in_count;
+             i > dcb->cursor; i--) {
+                buf[i] = buf[i - 1];
+        }
+
+        buf[dcb->cursor++] = c;
+        dcb->in_count++;
+
+        for (size_t i = dcb->cursor - 1;
+             i < dcb->in_count; i++) {
+                queue_echo(dev, dcb, buf[i]);
+        }
+
+        for (size_t i = dcb->cursor;
+             i < dcb->in_count; i++) {
+                queue_echo(dev, dcb, '\b');
+        }
+
+        if (dcb->in_count == dcb->in_size) {
+                dcb->status &= ~SERIAL_READING;
+                dcb->event |= SERIAL_READING;
+        }
+}
+
 int serial_read(device dev, char *buf, size_t len)
 {
 	int dno = serial_devno(dev);
@@ -245,38 +385,33 @@ int serial_read(device dev, char *buf, size_t len)
 
 	struct dcb *dcb = &serial_dcb[dno];
 	if (!dcb->open) { return -301; }
-	if (dcb->status != SERIAL_IDLE) { return -304; }
+	if (dcb->status & SERIAL_READING) { return -304; }
 
 	/* set up the request, then clear the flag */
 	dcb->in_buf = buf;
 	dcb->in_size = len;
 	dcb->in_count = 0;
-	dcb->status = SERIAL_READING;
-	dcb->event = 0;
+        dcb->cursor = 0;
+        dcb->escape_state = 0;
+	dcb->status |= SERIAL_READING;
+	dcb->event &= ~SERIAL_READING;
 
 	/* input interrupts off while we take characters out of the ring */
 	unsigned char ier = inb(dev + IER);
 	outb(dev + IER, ier & ~0x01);
 
-	int done = 0;
-	while (dcb->ring_count > 0 && !done) {
-		char c = dcb->ring[dcb->ring_out];
-		dcb->ring_out = (dcb->ring_out + 1) % SERIAL_RING_SIZE;
-		dcb->ring_count--;
-		buf[dcb->in_count] = c;
-		dcb->in_count++;
-		if (dcb->in_count == len || c == '\r' || c == '\n') {
-			done = 1;
-		}
-	}
+	while (dcb->ring_count > 0 &&
+               (dcb->status & SERIAL_READING)) {
+                char c = dcb->ring[dcb->ring_out];
 
-	/* if it's not done, the interrupt handler will finish it */
-	if (done) {
-		dcb->status = SERIAL_IDLE;
-		dcb->event = 1;
-	}
+                dcb->ring_out =
+                        (dcb->ring_out + 1) % SERIAL_RING_SIZE;
 
-	outb(dev + IER, ier);
+                dcb->ring_count--;
+                accept_character(dev, dcb, c);
+        }
+
+        outb(dev + IER, inb(dev + IER) | (ier & 0x01));
 	return 0;
 }
 
@@ -289,15 +424,15 @@ int serial_write(device dev, char *buf, size_t len)
 
 	struct dcb *dcb = &serial_dcb[dno];
 	if (!dcb->open) { return -401; }
-	if (dcb->status != SERIAL_IDLE) { return -404; }
+	if (dcb->status & SERIAL_WRITING) { return -404; }
 
 	dcb->out_buf = buf;
 	dcb->out_size = len;
-	dcb->out_count = 1;		/* the first character goes out below */
-	dcb->status = SERIAL_WRITING;
-	dcb->event = 0;
+	dcb->out_count = 0;
+	dcb->status |= SERIAL_WRITING;
+	dcb->event &= ~SERIAL_WRITING;
 
-	outb(dev + THR, buf[0]);
+	
 	outb(dev + IER, inb(dev + IER) | 0x02);	/* turn on write interrupts */
 	return 0;
 }
@@ -327,104 +462,76 @@ static device dcb_device(struct dcb *dcb)
 
 void serial_input_interrupt(struct dcb *dcb)
 {
-	if (dcb == NULL || !dcb->open){
-		return;
-	}
+        if (dcb == NULL || !dcb->open) {
+                return;
+        }
 
-	device dev = dcb_device(dcb);
+        device dev = dcb_device(dcb);
 
-	if (dev == (device)0){
-		return;
-	}
+        if (dev == (device)0) {
+                return;
+        }
 
-	/* Read the incoming charcter*/
+        char c = (char)inb(dev + RBR);
 
-	char c = (char)inb(dev + RBR);
+        if ((dcb->status & SERIAL_READING) &&
+            dcb->in_buf != NULL &&
+            dcb->in_count < dcb->in_size) {
 
-	/*Check whether a read operation is active*/
+                accept_character(dev, dcb, c);
 
-	if (dcb->status == SERIAL_READING &&
-		dcb->in_buf != NULL &&
-		dcb->in_count < dcb->in_size){
-			
-		/* Store character in request buffer */
-		dcb->in_buf[dcb->in_count] = c;
-		dcb->in_count++;
+        } else if (dcb->ring_count < SERIAL_RING_SIZE) {
+                dcb->ring[dcb->ring_in] = c;
 
-		/* Complete the read on newline or full buffer */
-		if (dcb->in_count >= dcb->in_size ||
-			c == '\r' || c == '\n'){
-				dcb->status = SERIAL_IDLE;
-				dcb->event = 1;
-			}
+                dcb->ring_in =
+                        (dcb->ring_in + 1) % SERIAL_RING_SIZE;
 
-		} else {
-			/* No active read: save character in ring buffer */
-
-			if (dcb->ring_count < SERIAL_RING_SIZE){
-				
-				dcb->ring[dcb->ring_in] = c;
-
-				dcb->ring_in =
-					(dcb->ring_in + 1) % SERIAL_RING_SIZE;
-				
-				dcb->ring_count++;
-			}
-		}
+                dcb->ring_count++;
+        }
 }
 
 /* Handle a serial transmit interrupt. */
 
 void serial_output_interrupt(struct dcb *dcb)
 {
-	if (dcb == NULL || !dcb->open){
-		return;
-	}
+        if (dcb == NULL || !dcb->open) {
+                return;
+        }
 
-	device dev = dcb_device(dcb);
+        device dev = dcb_device(dcb);
+        if (dev == (device)0) {
+                return;
+        }
 
-	if (dev == (device)0){
-		return;
-	}
+        if ((dcb->status & SERIAL_WRITING) &&
+            dcb->out_count > 0) {
 
-	/* Check whether a write operation is active */
+                if (dcb->out_count < dcb->out_size) {
+                        outb(dev + THR,
+                             dcb->out_buf[dcb->out_count++]);
+                        return;
+                }
 
-	if (dcb->status == SERIAL_WRITING &&
-		dcb->out_buf != NULL){
+                dcb->status &= ~SERIAL_WRITING;
+                dcb->event |= SERIAL_WRITING;
+        }
 
-			/* Send the next character if one remains */
+        if (dcb->echo_count > 0) {
+                outb(dev + THR, dcb->echo[dcb->echo_out]);
+                dcb->echo_out =
+                        (dcb->echo_out + 1) % sizeof(dcb->echo);
+                dcb->echo_count--;
+                return;
+        }
 
-			if (dcb->out_count < dcb->out_size){
+        if (dcb->status & SERIAL_WRITING) {
+                outb(dev + THR,
+                     dcb->out_buf[dcb->out_count++]);
+                return;
+        }
 
-				outb(dev + THR,
-					 dcb->out_buf[dcb->out_count]);
-				dcb->out_count++;
-			}
-
-			/* Check whether the operation is complete */
-
-			if (dcb->out_count >= dcb->out_size){
-				
-				/* Disable transmit interrupts only */
-				unsigned char ier = inb(dev + IER);
-
-				outb(dev + IER, ier & ~0x02);
-
-				/* Signal completion */
-				dcb->status = SERIAL_IDLE;
-				dcb->event = 1;
-			}
-
-		} else {
-
-			/* Prevent unnecessary transmit interrupts */
-			unsigned char ier = inb(dev + IER);
-
-			outb(dev + IER, ier & ~0x02);
-		}
+        outb(dev + IER, inb(dev + IER) & ~0x02);
 }
-
-/* Main serial hardware interrupt handler */
 
 void serial_interrupt(void)
 {

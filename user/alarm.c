@@ -41,7 +41,7 @@ static void alarm_process(struct alarm_data *data)
 
             alarm_print(timestamp);
             alarm_print(data->message);
-            alarm_print("\r\n");
+            alarm_print("\r\n\r\nMPX> ");
 
             /*success exit doesnt return*/
             for(;;) {
