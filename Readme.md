@@ -2,23 +2,7 @@
 
 System32 is our implementation of the MPX operating system developed for CS 450 Operating Systems Structure at West Virginia University.
 
-The project is developed incrementally throughout the semester. Each release adds new operating system functionality, including command handling, process control, scheduling, memory management, and I/O.
-
-## Project Goals
-
-The goal of MPX is to build and understand the major components of an operating system by implementing them directly in C and x86 assembly.
-
-Throughout the project, we work with concepts including:
-
-- Kernel initialization
-- Serial I/O
-- System calls and interrupts
-- Process Control Blocks (PCBs)
-- Process queues and priorities
-- Process scheduling and context switching
-- Cooperative multitasking
-- Memory management
-- Device I/O
+MPX is developed incrementally in C and x86 assembly to demonstrate fundamental operating system concepts.
 
 ## Project Progress
 
@@ -28,32 +12,29 @@ Throughout the project, we work with concepts including:
 | R1 | Command handler and serial I/O | Complete |
 | R2 | Process Control Blocks and process queues | Complete |
 | R3 | Process loading, dispatching, and context switching | Complete |
-| R4 | System processes, cooperative scheduling, and alarms | Complete |
-| R5 | Memory management | Upcoming |
-| R6 | I/O and final system integration | Upcoming |
+| R4 | Cooperative scheduling and independent alarms | Complete |
+| R5 | Dynamic memory management | Complete |
+| R6 | Interrupt-driven I/O and final system integration | Complete |
 
-## Current Features
+## System Features
 
-The system currently supports:
-
-- Serial terminal input and output
-- Interactive command handler running as a system process
-- System version information
-- Real-Time Clock date and time commands
-- System shutdown with confirmation
-- PCB creation and management
+- Kernel initialization and interrupt handling
+- Interactive command handler
+- Interrupt-driven serial input and output
+- Keyboard echo, backspace, cursor navigation, and line editing
+- Process Control Blocks (PCBs)
 - Ready, Blocked, Suspended Ready, and Suspended Blocked queues
-- Process priorities and scheduling
+- Process priorities and cooperative scheduling
 - Process suspension and resumption
-- Process blocking and unblocking
-- Process information and queue displays
-- User and system process classes
-- Process loading and context switching
-- Cooperative multitasking using `IDLE` and `EXIT` system requests
-- Five R3 test processes (`proc1` through `proc5`)
-- Dedicated lowest-priority idle process
-- Multiple independent alarms with custom messages
-- Command validation and error handling
+- Automatic process blocking and unblocking
+- System calls: READ, WRITE, IDLE, and EXIT
+- Independent alarm processes
+- Dynamic heap allocation and deallocation
+- Device Control Blocks (DCBs)
+- I/O Control Blocks (IOCBs)
+- Independent READ and WRITE request queues
+- Serial input ring buffer
+- System shutdown with confirmation
 
 ## MPX Commands
 
@@ -70,15 +51,13 @@ set date mm/dd/yy
 shutdown
 ```
 
-### Process Management Commands
+### Process Management
 
 ```text
 load <name>
 loadr3
 loadr3 suspended
 delete <name>
-block <name>
-unblock <name>
 suspend <name>
 resume <name>
 resume all
@@ -89,11 +68,18 @@ show blocked
 show all
 ```
 
-The `loadr3` command loads five test processes that demonstrate cooperative multitasking and context switching.
+Priority values range from 0 to 9, with 0 being the highest priority.
 
-The `loadr3 suspended` command loads the processes into the Suspended Ready queue. Use `resume all` to make them eligible for execution.
+The manual block and unblock commands were removed in R6 because process blocking and unblocking are managed automatically by the I/O scheduler.
 
-Priority values range from `0` to `9`, where `0` is the highest priority and `9` is the lowest.
+### Memory Management
+
+```text
+show allocated memory
+show free memory
+```
+
+MPX initializes a 50,000-byte heap and supports dynamic memory allocation, deallocation, and free-block merging.
 
 ### Alarm Commands
 
@@ -107,22 +93,18 @@ Example:
 alarm 18:30:00 Complete the assignment
 ```
 
-Each alarm runs as an independent user process. The system checks the Real-Time Clock and displays the message when the requested time is reached.
-
-Multiple alarms can run independently, and messages may contain spaces.
-
-Times use the 24-hour clock. Alarms set for times that have already passed will trigger when their processes execute rather than waiting until the next day.
+Alarms run independently and display their messages without requiring keyboard interaction. Times use the 24-hour clock.
 
 ## Building MPX
 
-From the root of the repository:
+From the repository root:
 
 ```bash
 make clean
 make
 ```
 
-This produces:
+This produces the executable kernel:
 
 ```text
 kernel.bin
@@ -130,63 +112,82 @@ kernel.bin
 
 ## Running MPX
 
-Run the system using QEMU:
-
 ```bash
 ./mpx.sh
 ```
 
-After booting, MPX initializes the kernel, creates the command handler and idle processes, and starts the dispatcher.
-
-The interactive command prompt appears:
+After initialization, MPX displays:
 
 ```text
-Welcome to MPX R4 1.0. Type "help" for a list of commands.
-IDLE PROCESS EXECUTING.
+Welcome to MPX R6 1.0. Type "help" for a list of commands.
 
 MPX>
 ```
 
-Use:
-
-```text
-help
-```
-
-to display the available commands.
-
-For information about a specific command:
-
-```text
-help <command>
-```
-
-Example:
-
-```text
-help alarm
-```
-
-To shut down MPX:
+To shut down the system:
 
 ```text
 shutdown
 ```
 
-Type `yes` to confirm. The system exits the command handler and completes the shutdown procedure.
+Enter `yes` or `y` to confirm.
+
+## Debugging
+
+Start QEMU with execution paused:
+
+```bash
+./mpx.sh -S
+```
+
+In a separate terminal:
+
+```bash
+i386-elf-gdb kernel.bin
+```
+
+Connect to QEMU:
+
+```text
+target remote localhost:1234
+```
+
+## R6 Testing
+
+The final implementation was tested using QEMU and GDB.
+
+Runtime testing included:
+
+- System initialization and shutdown
+- Command execution and keyboard editing
+- Concurrent process execution
+- Process suspension, resumption, and deletion
+- Memory allocation and reclamation
+- Independent alarm execution
+- Serial input and output
+
+The following device driver functions were verified using GDB breakpoints:
+
+- serial_open
+- serial_close
+- serial_read
+- serial_write
+- serial_isr
+- serial_interrupt
+- serial_input_interrupt
+- serial_output_interrupt
+
+All eight functions were observed executing during testing.
 
 ## Project Structure
 
 ```text
 System32/
 ├── include/        Header files and interfaces
-├── kernel/         Kernel initialization, PCB management, dispatcher
+├── kernel/         Kernel and device driver implementation
 ├── lib/            Shared library functions
-├── user/           Command handler, alarm processes, test processes
-├── doc/            Project documentation
-│   ├── R2/         R2 documentation
-│   ├── R3/         R3 documentation
-│   └── R4/         R4 documentation
+├── user/           Command handler and user processes
+├── documents/      Project documentation
 ├── make/           Build configuration
 ├── Makefile        Main build file
 ├── mpx.sh          QEMU launch script
@@ -195,50 +196,34 @@ System32/
 
 ## Documentation
 
-Project documentation is located in the `doc/` directory.
+Project documentation is located in the `documents/` directory.
 
-Each completed module includes documentation covering system usage, implementation details, and team contributions.
+Documentation includes:
 
-The R3 and R4 documentation includes:
-
-- User Manual
+- User's Manual
 - Programmer's Manual
-- Team Contributions
-- HTML and Markdown versions
-- Clickable tables of contents
-
-Additional documentation covers the development environment, code layout, common errors, Git/SSH configuration, and x86 assembly.
+- Team Contributions Report
 
 ## Development Environment
 
-The project is written primarily in:
-
 - C
 - x86 Assembly
-
-Development and testing use:
-
-- GCC/Clang cross-compilation tools
+- Clang/GCC
 - NASM
 - GNU Binutils
 - QEMU
 - GDB
-- Git/GitHub
+- Git and GitHub
 
 ## Releases
 
-Completed releases are available on GitHub:
+Project releases are available on the GitHub Releases page:
 
-- [R1 Release](https://github.com/WVU-CS450/System32/releases/tag/R1)
-- [R2 Release](https://github.com/WVU-CS450/System32/releases/tag/R2)
-- [R3 Release](https://github.com/WVU-CS450/System32/releases/tag/R3)
-- [R4 Release](https://github.com/WVU-CS450/System32/releases/tag/R4)
+https://github.com/WVU-CS450/System32/releases
 
 Each release uses a Git tag to preserve the corresponding version of the project for evaluation.
 
 ## Team
-
-Developed by:
 
 - Jake
 - Tyler Anderson
@@ -250,10 +235,7 @@ West Virginia University
 
 ## Project Status
 
-**R0 through R4 are complete.**
+R0 through R6 implementation is complete.
 
-MPX currently supports interactive command handling, PCB management, cooperative process scheduling, context switching, and independent alarms.
+The final R6 implementation integrates process management, memory management, cooperative scheduling, interrupt-driven serial I/O, and independent alarms into a functioning MPX operating system.
 
-The next development phases are R5 (Memory Management) and R6 (I/O and Final System Integration).
-
-Dynamic memory deallocation is not fully implemented in R4 and is planned for R5. The project remains under active development.
